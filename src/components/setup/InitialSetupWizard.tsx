@@ -31,6 +31,7 @@ import {
   extractTextFromPdfBuffer,
   parseResumeTextToProfile,
 } from "@/lib/resume/resumeParser";
+import { validatePersonal, isValid } from "@/lib/validation/profileValidation";
 import type { CandidateProfile, PersonalInfo, SocialLinks } from "@/types/profile";
 
 type SetupMode = "choose" | "manual" | "resume_upload" | "resume_review";
@@ -217,10 +218,6 @@ export function InitialSetupWizard({
 
   // ── Screen 2A: Manual Guided Setup ──────────────────────────────────────────
   if (mode === "manual") {
-    const canFinish =
-      draft.personal.firstName.trim().length > 0 &&
-      draft.personal.email.trim().length > 0;
-
     return (
       <div className="max-w-3xl mx-auto py-4 space-y-6 animate-in fade-in-50 duration-200">
         <div className="flex items-center justify-between gap-4 pb-3 border-b border-zinc-200/80 dark:border-zinc-800">
@@ -265,9 +262,16 @@ export function InitialSetupWizard({
 
         {manualStep === 0 && (
           <PersonalInfoForm
+            key="setup-manual-personal"
             personal={draft.personal}
             social={draft.social}
+            defaultEditing
+            saveLabel="Next: Experience"
+            onDraftChange={(personal, social) =>
+              setDraft((prev) => ({ ...prev, personal, social }))
+            }
             onSave={(personal: PersonalInfo, social: SocialLinks) => {
+              setError(null);
               setDraft((prev) => ({ ...prev, personal, social }));
               setManualStep(1);
             }}
@@ -332,35 +336,28 @@ export function InitialSetupWizard({
         {manualStep === 4 && (
           <div className="space-y-4">
             <ApplicationPreferencesForm
+              key="setup-manual-prefs"
               preferences={draft.preferences}
+              defaultEditing
+              saveLabel={isSaving ? "Saving…" : "Finish Manual Setup"}
+              onDraftChange={(preferences) =>
+                setDraft((prev) => ({ ...prev, preferences }))
+              }
               onSave={(preferences) => {
                 const updated = { ...draft, preferences };
                 setDraft(updated);
-                if (!canFinish) {
-                  setError("Please enter at least your First Name and Email in Step 1 before finishing.");
+                const personalErrors = validatePersonal(updated.personal);
+                if (!isValid(personalErrors)) {
+                  setError("Please complete all required personal details in Step 1 before finishing.");
+                  setManualStep(0);
                   return;
                 }
                 finishSetup(updated, null);
               }}
             />
-            <div className="flex justify-between items-center">
+            <div className="flex justify-start">
               <Button variant="outline" size="sm" onClick={() => setManualStep(3)}>
                 Back
-              </Button>
-              <Button
-                size="sm"
-                disabled={isSaving}
-                onClick={() => {
-                  if (!canFinish) {
-                    setError("Please fill First Name and Email in Step 1 first.");
-                    return;
-                  }
-                  finishSetup(draft, null);
-                }}
-                className="gap-1.5"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{isSaving ? "Saving…" : "Finish Manual Setup"}</span>
               </Button>
             </div>
           </div>
@@ -460,6 +457,11 @@ export function InitialSetupWizard({
               setError("Please verify First Name and Email before confirming.");
               return;
             }
+            const personalErrors = validatePersonal(draft.personal);
+            if (personalErrors.email) {
+              setError(personalErrors.email);
+              return;
+            }
             finishSetup(draft, selectedPdf);
           }}
           className="gap-2 shrink-0"
@@ -476,8 +478,14 @@ export function InitialSetupWizard({
       )}
 
       <PersonalInfoForm
+        key="resume-review-personal"
         personal={draft.personal}
         social={draft.social}
+        defaultEditing
+        saveLabel="Apply Changes"
+        onDraftChange={(personal, social) =>
+          setDraft((prev) => ({ ...prev, personal, social }))
+        }
         onSave={(personal, social) =>
           setDraft((prev) => ({ ...prev, personal, social }))
         }
@@ -503,7 +511,13 @@ export function InitialSetupWizard({
       />
 
       <ApplicationPreferencesForm
+        key="resume-review-prefs"
         preferences={draft.preferences}
+        defaultEditing
+        saveLabel="Apply Preferences"
+        onDraftChange={(preferences) =>
+          setDraft((prev) => ({ ...prev, preferences }))
+        }
         onSave={(preferences) =>
           setDraft((prev) => ({ ...prev, preferences }))
         }

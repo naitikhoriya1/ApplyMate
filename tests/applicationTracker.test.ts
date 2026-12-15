@@ -53,7 +53,7 @@ test("ApplicationStorageService CRUD, explicit submission confirmation, stats, s
 
   // 1. Add application (must NOT assume submitted!)
   const app1 = await service.addApplication({
-    companyName: "Fibe India",
+    companyName: "Company Name",
     jobTitle: "QA Automation Engineer",
     applicationUrl: "https://fibe.in/jobs/qa",
     resumeUsed: "Naitik_QA_Resume.pdf",
@@ -104,7 +104,20 @@ test("ApplicationStorageService CRUD, explicit submission confirmation, stats, s
   assert.ok(activity.some((a) => a.action === "submission_confirmed"));
   assert.ok(activity.some((a) => a.action === "status_changed"));
 
-  // 7. Delete
+  // 7. Confirming/unconfirming via updateApplication updates submittedConfirmedAt cleanly
+  const confirmedViaEdit = await service.updateApplication(app2.id, {
+    submittedConfirmed: true,
+  });
+  assert.strictEqual(confirmedViaEdit.submittedConfirmed, true);
+  assert.ok(confirmedViaEdit.submittedConfirmedAt);
+
+  const unconfirmedViaEdit = await service.updateApplication(app2.id, {
+    submittedConfirmed: false,
+  });
+  assert.strictEqual(unconfirmedViaEdit.submittedConfirmed, false);
+  assert.strictEqual(unconfirmedViaEdit.submittedConfirmedAt, undefined);
+
+  // 8. Delete
   await service.deleteApplication(app2.id);
   const afterDelete = await service.listApplications();
   assert.strictEqual(afterDelete.length, 1);

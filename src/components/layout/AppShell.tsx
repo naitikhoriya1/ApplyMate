@@ -1,8 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { Sidebar } from "./Sidebar";
 import { Menu, X } from "lucide-react";
+import {
+  getExtensionSyncServerSnapshot,
+  getLastExtensionSyncStatus,
+  subscribeExtensionSyncStatus,
+} from "@/lib/extension/syncClient";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -10,6 +15,11 @@ interface AppShellProps {
 
 export function AppShell({ children }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const extSyncStatus = useSyncExternalStore(
+    subscribeExtensionSyncStatus,
+    getLastExtensionSyncStatus,
+    getExtensionSyncServerSnapshot
+  );
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex">
@@ -51,9 +61,19 @@ export function AppShell({ children }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-              Safari Ready
+            <span
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                extSyncStatus.connected
+                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50"
+                  : "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800/50"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  extSyncStatus.connected ? "bg-emerald-500" : "bg-amber-500"
+                }`}
+              ></span>
+              {extSyncStatus.connected ? "Extension Live" : "Bridge Offline"}
             </span>
           </div>
         </header>

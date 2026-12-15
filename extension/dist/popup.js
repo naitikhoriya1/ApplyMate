@@ -89,11 +89,52 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
     };
   }
 
+  // extension/src/dashboardUrl.ts
+  var DEFAULT_DASHBOARD_URL = "http://localhost:3000";
+  function getDashboardBaseUrl() {
+    const configured = true ? "http://localhost:3000" : "";
+    const cleaned = configured.trim().replace(/\/+$/, "");
+    return cleaned || DEFAULT_DASHBOARD_URL;
+  }
+  function getDashboardPageUrl(routePath) {
+    const normalized = routePath.startsWith("/") ? routePath : `/${routePath}`;
+    return `${getDashboardBaseUrl()}${normalized}`;
+  }
+  function getDashboardApiUrl(apiPath) {
+    return getDashboardPageUrl(apiPath);
+  }
+
+  // src/utils/index.ts
+  function truncate(str, maxLength, ellipsis = "...") {
+    if (str.length <= maxLength) return str;
+    const sliceLen = ellipsis === "\u2026" ? Math.max(0, maxLength - 1) : maxLength;
+    return str.slice(0, sliceLen) + ellipsis;
+  }
+
+  // src/lib/profile/completion.ts
+  function computeProfileCompletion(p) {
+    const checks = [
+      !!p.personal?.firstName?.trim(),
+      !!p.personal?.lastName?.trim(),
+      !!p.personal?.email?.trim(),
+      !!p.personal?.phone?.trim(),
+      !!p.personal?.location?.trim(),
+      !!p.personal?.professionalTitle?.trim(),
+      !!p.personal?.bio?.trim(),
+      !!p.social?.linkedin?.trim(),
+      !!p.social?.github?.trim(),
+      Array.isArray(p.experience) && p.experience.length > 0,
+      Array.isArray(p.education) && p.education.length > 0,
+      Array.isArray(p.skills) && p.skills.length >= 5,
+      !!p.preferences?.workAuthorization?.trim(),
+      !!p.preferences?.noticePeriod?.trim()
+    ];
+    const done = checks.filter(Boolean).length;
+    return Math.round(done / checks.length * 100);
+  }
+
   // extension/src/popup.ts
   var ext = typeof browser !== "undefined" ? browser : chrome;
-  function truncate(str, max) {
-    return str.length <= max ? str : str.slice(0, max - 1) + "\u2026";
-  }
   function formatTimeAgo(ts) {
     const diff = Math.floor((Date.now() - ts) / 1e3);
     if (diff < 5) return "just now";
@@ -103,21 +144,6 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
   }
   function initials(first, last) {
     return ((first[0] ?? "") + (last[0] ?? "")).toUpperCase() || "?";
-  }
-  function computeCompletion(p) {
-    let score = 0;
-    const max = 10;
-    if (p.personal.firstName && p.personal.lastName) score++;
-    if (p.personal.email) score++;
-    if (p.personal.phone) score++;
-    if (p.personal.location) score++;
-    if (p.personal.professionalTitle) score++;
-    if (p.personal.bio && p.personal.bio.length > 20) score++;
-    if (p.social.linkedin) score++;
-    if (p.social.github || p.social.portfolio) score++;
-    if (p.experience.length > 0) score++;
-    if (p.education.length > 0) score++;
-    return Math.round(score / max * 100);
   }
   var $ = (id) => document.getElementById(id);
   var statusDot = $("status-dot");
@@ -216,8 +242,8 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
     }
     profileAvatar.textContent = initials(firstName, lastName);
     profileName.textContent = `${firstName} ${lastName}`.trim();
-    profileJobTitle.textContent = truncate(professionalTitle || "Candidate", 60);
-    const pct = computeCompletion(profile);
+    profileJobTitle.textContent = truncate(professionalTitle || "Candidate", 60, "\u2026");
+    const pct = computeProfileCompletion(profile);
     completionBar.style.width = `${pct}%`;
     completionPct.textContent = `${pct}%`;
   }
@@ -231,10 +257,10 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
       lastUpdated.textContent = "\u2014";
       return;
     }
-    pageTitle.textContent = truncate(payload.title || "(no title)", 55);
+    pageTitle.textContent = truncate(payload.title || "(no title)", 55, "\u2026");
     pageTitle.className = "site-val";
     pageHost.textContent = payload.host || "\u2014";
-    pageUrl.textContent = truncate(payload.url, 48);
+    pageUrl.textContent = truncate(payload.url, 48, "\u2026");
     pageUrl.className = "site-val url";
     lastPageTs = payload.timestamp;
     lastUpdated.textContent = formatTimeAgo(lastPageTs);
@@ -252,7 +278,7 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
       formDetectIcon.innerHTML = `<path d="M20 6 9 17l-5-5"/>`;
       formDetectIcon.setAttribute("stroke", "#10b981");
       formDetectStatus.textContent = `Form Detected \u2014 ${form.fieldsCount} field${form.fieldsCount !== 1 ? "s" : ""}`;
-      formDetectDesc.textContent = form.detectedFields.length > 0 ? truncate(form.detectedFields.join(", "), 60) : "Application fields ready to fill";
+      formDetectDesc.textContent = form.detectedFields.length > 0 ? truncate(form.detectedFields.join(", "), 60, "\u2026") : "Application fields ready to fill";
       if (form.platform && form.platform !== "None") {
         platformTag.textContent = form.platform;
         platformTag.classList.remove("hidden");
@@ -312,7 +338,7 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
       return;
     }
     reviewList.innerHTML = fields.map((f) => {
-      const subText = f.status === "filled" && f.valueFilled ? truncate(f.valueFilled, 38) : f.reason;
+      const subText = f.status === "filled" && f.valueFilled ? truncate(f.valueFilled, 38, "\u2026") : f.reason;
       const needsManual = f.status !== "filled";
       const defaultVal = escapeHtml(f.suggestedValue ?? "");
       return `
@@ -364,6 +390,14 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
       const payload = pageRes.value.payload;
       renderPageInfo(payload);
       renderFormDetection(payload.formDetection);
+      try {
+        const stored = await ext.storage.local.get(JOB_ANALYSIS_KEY);
+        const savedJob = stored?.[JOB_ANALYSIS_KEY];
+        if (savedJob && savedJob.sourceUrl && savedJob.sourceUrl === payload.url) {
+          renderJobAnalysis(savedJob);
+        }
+      } catch {
+      }
     } else {
       renderPageInfo(null);
       renderFormDetection(null);
@@ -393,7 +427,7 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
           autofillBtnSub.textContent = "Review below";
         } else {
           autofillBtnText.textContent = "No Fields Filled";
-          autofillBtnSub.textContent = truncate(message, 28);
+          autofillBtnSub.textContent = truncate(message, 28, "\u2026");
         }
         renderAutofillResult(res.payload);
       }
@@ -557,7 +591,7 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
       jobSaveStatus.textContent = "Updated in memory";
     }
   }
-  var AI_API_ENDPOINT = "http://localhost:3000/api/ai/answer";
+  var AI_API_ENDPOINT = getDashboardApiUrl("/api/ai/answer");
   function getSelectedQuestion() {
     if (aiQuestionSelect.value === "__custom__") {
       return aiCustomInput.value.trim();
@@ -590,7 +624,8 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
       if (!res.ok || !data.answer) {
         aiStatusMsg.textContent = truncate(
           data.error ?? "AI unavailable \u2014 write/edit manually.",
-          45
+          45,
+          "\u2026"
         );
         return;
       }
@@ -635,7 +670,7 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
     }
   }
   var coverLetterVariant = 0;
-  function generateCoverLetterDraft(regenerate) {
+  async function generateCoverLetterDraft(regenerate) {
     if (!loadedProfile) {
       clStatusMsg.textContent = "Profile not loaded yet.";
       return;
@@ -646,14 +681,42 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
       coverLetterVariant = 0;
     }
     const format = clFormatSelect.value;
-    const result = generateLocalCoverLetter({
+    clGenerateBtn.disabled = true;
+    clRegenerateBtn.disabled = true;
+    clStatusMsg.textContent = "Generating\u2026";
+    try {
+      const res = await fetch(getDashboardApiUrl("/api/ai/cover-letter"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          format,
+          profile: loadedProfile,
+          jobContext: currentJobAnalysis ?? void 0,
+          variant: coverLetterVariant,
+          useAI: true
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.content) {
+          clTextarea.value = data.content;
+          clStatusMsg.textContent = data.mode === "ai" ? regenerate ? "Regenerated (AI)" : "Generated (AI)" : regenerate ? "Regenerated" : "Generated";
+          return;
+        }
+      }
+    } catch {
+    } finally {
+      clGenerateBtn.disabled = false;
+      clRegenerateBtn.disabled = false;
+    }
+    const fallback = generateLocalCoverLetter({
       format,
       profile: loadedProfile,
       jobContext: currentJobAnalysis ?? void 0,
       variant: coverLetterVariant
     });
-    clTextarea.value = result.content;
-    clStatusMsg.textContent = regenerate ? "Regenerated" : "Generated";
+    clTextarea.value = fallback.content;
+    clStatusMsg.textContent = regenerate ? "Regenerated (Local)" : "Generated (Local)";
   }
   async function handleCopyCoverLetter() {
     const text = clTextarea.value.trim();
@@ -688,6 +751,13 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
     }
   }
   document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("a[href^='http://localhost:3000/']").forEach((a) => {
+      try {
+        const path = new URL(a.href).pathname;
+        a.href = getDashboardPageUrl(path);
+      } catch {
+      }
+    });
     loadAll();
     refreshBtn.addEventListener("click", loadAll);
     retryBtn.addEventListener("click", loadAll);
@@ -703,8 +773,12 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
     aiGenerateBtn.addEventListener("click", handleGenerateAiAnswer);
     aiCopyBtn.addEventListener("click", handleCopyAiAnswer);
     aiInsertBtn.addEventListener("click", handleInsertAiAnswer);
-    clGenerateBtn.addEventListener("click", () => generateCoverLetterDraft(false));
-    clRegenerateBtn.addEventListener("click", () => generateCoverLetterDraft(true));
+    clGenerateBtn.addEventListener("click", () => {
+      void generateCoverLetterDraft(false);
+    });
+    clRegenerateBtn.addEventListener("click", () => {
+      void generateCoverLetterDraft(true);
+    });
     clCopyBtn.addEventListener("click", handleCopyCoverLetter);
     clInsertBtn.addEventListener("click", handleInsertCoverLetter);
     reviewList.addEventListener("click", (e) => {

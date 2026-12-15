@@ -231,17 +231,24 @@ export class ApplicationStorageService {
     const now = new Date().toISOString();
     const statusChanged =
       patch.status !== undefined && patch.status !== target.status;
+    const nextConfirmed = Boolean(mergedInput.submittedConfirmed);
+    const nextConfirmedAt = nextConfirmed
+      ? target.submittedConfirmedAt ?? now
+      : undefined;
 
     const updated: TrackedJobApplication = {
       ...target,
       companyName: mergedInput.companyName.trim(),
       jobTitle: mergedInput.jobTitle.trim(),
       applicationUrl: (mergedInput.applicationUrl ?? "").trim(),
-      applicationDate: (mergedInput.applicationDate ?? "").trim(),
+      applicationDate:
+        (mergedInput.applicationDate ?? "").trim() ||
+        (nextConfirmed && !target.submittedConfirmed ? now.slice(0, 10) : ""),
       resumeUsed: (mergedInput.resumeUsed ?? "").trim(),
       status: mergedInput.status ?? target.status,
       notes: (mergedInput.notes ?? "").trim(),
-      submittedConfirmed: Boolean(mergedInput.submittedConfirmed),
+      submittedConfirmed: nextConfirmed,
+      submittedConfirmedAt: nextConfirmedAt,
       updatedAt: now,
     };
 

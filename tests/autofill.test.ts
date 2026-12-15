@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyFormField } from "../extension/autofill/fieldClassifier.ts";
 import { resolveValueForField, selectBestOption } from "../extension/autofill/autofillEngine.ts";
+import { EMPTY_PROFILE } from "../src/lib/profile/defaultProfile.ts";
 import { SAMPLE_PROFILE as DEFAULT_PROFILE } from "./fixtures/sampleProfile.ts";
 
 /**
@@ -161,7 +162,7 @@ test("Resolves correct candidate profile values for Naitik Khoriya", () => {
   assert.strictEqual(resolveValueForField("educationDegree", DEFAULT_PROFILE), "B.Tech");
   assert.strictEqual(
     resolveValueForField("educationSchool", DEFAULT_PROFILE),
-    "Bikaner Technical University"
+    "Collage Name"
   );
   assert.strictEqual(resolveValueForField("educationGradYear", DEFAULT_PROFILE), "2025");
 
@@ -170,6 +171,22 @@ test("Resolves correct candidate profile values for Naitik Khoriya", () => {
 
   const bio = resolveValueForField("bio", DEFAULT_PROFILE);
   assert.ok(bio && bio.length > 20);
+});
+
+test("Location fields never fall back to hardcoded personal city/state/country/postalCode", () => {
+  assert.strictEqual(resolveValueForField("city", EMPTY_PROFILE), null);
+  assert.strictEqual(resolveValueForField("state", EMPTY_PROFILE), null);
+  assert.strictEqual(resolveValueForField("country", EMPTY_PROFILE), null);
+  assert.strictEqual(resolveValueForField("postalCode", EMPTY_PROFILE), null);
+
+  const structuredProfile = {
+    ...EMPTY_PROFILE,
+    personal: { ...EMPTY_PROFILE.personal, location: "San Francisco, CA, USA" },
+  };
+  assert.strictEqual(resolveValueForField("city", structuredProfile), "San Francisco");
+  assert.strictEqual(resolveValueForField("state", structuredProfile), "CA");
+  assert.strictEqual(resolveValueForField("country", structuredProfile), "USA");
+  assert.strictEqual(resolveValueForField("postalCode", structuredProfile), null);
 });
 
 test("selectBestOption matches dropdown items accurately", () => {

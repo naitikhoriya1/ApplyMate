@@ -22,8 +22,8 @@ test("Generates personalized cover letter with actual candidate details and no p
   assert.strictEqual(res.mode, "local");
   assert.ok(res.content.includes("Credit Samadhaan"));
   assert.ok(res.content.includes("QA Engineer (Executive)"));
-  assert.ok(res.content.includes("Fibe India"));
-  assert.ok(res.content.includes("Bikaner Technical University"));
+  assert.ok(res.content.includes("Company Name"));
+  assert.ok(res.content.includes("Collage Name"));
   assert.ok(res.content.includes("Playwright"));
 
   // Actual contact details in signature
@@ -41,7 +41,7 @@ test("Generates application email with Subject line and full contact signature",
     format: "application_email",
     profile: DEFAULT_PROFILE,
     jobContext: {
-      companyName: "Fibe India",
+      companyName: "Company Name",
       jobTitle: "SDET",
     },
   });

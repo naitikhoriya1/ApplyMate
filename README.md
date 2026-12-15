@@ -118,3 +118,16 @@ For full Xcode wrapper packaging, code signing, and Safari activation steps, see
 - **Least Privilege**: Extension manifest requests only `storage` and `activeTab` with a strict `script-src 'self'` CSP.
 - **No Auto-Submit or Silent Uploads**: ApplyMate never clicks submit buttons, never attaches resume files without user action, and never assumes an application was submitted until explicitly confirmed.
 - **XSS & Origin Protection**: Shadow DOM templates escape all dynamic page strings, background scripts verify `sender.id`, and local AI API routes restrict CORS to `localhost:3000` and extension origins.
+- **Validated Dashboard <-> Extension Bridge**: `externally_connectable` runtime messaging (`PROFILE_SYNC_PUSH` / `GET_EVENT_LOG`) validates `sender.origin` against a centralized allowlist and validates profile shapes both at `/api/extension/sync` and in the extension background worker.
+
+---
+
+## Future: native Safari app-group sync
+
+The current Web Extension runtime synchronizes with the Next.js Dashboard over `externally_connectable` runtime messaging (`chrome.runtime.sendMessage` / `browser.runtime.onMessageExternal`) paired with `POST /api/extension/sync` payload validation and audit logging.
+
+When wrapping the extension into a signed macOS/iOS host application via `xcrun safari-web-extension-converter` for Mac App Store or native distribution, an even deeper bridge is possible without requiring the Dashboard tab to be open simultaneously:
+
+1. **App Group Shared Container**: Configure a shared macOS App Group identifier (for example `group.com.applymate.shared`) on both the native Safari Web Extension target and the containing macOS host app.
+2. **Native Messaging Bridge**: Use `browser.runtime.sendNativeMessage` and `NSExtensionRequestHandling` (`SafariWebExtensionHandler.swift`) to read/write normalized `CandidateProfile` snapshots and autofill event logs directly into `FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:)`.
+3. **Out of Scope for v1**: Because that flow requires an Xcode project, Apple Developer code-signing entitlements, and a native host binary, v1 uses `externally_connectable` runtime messaging so the web Dashboard and unpacked extension stay cleanly decoupled and testable.

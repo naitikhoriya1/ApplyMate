@@ -24,6 +24,15 @@ export type MessageType =
   | "ANALYZE_JOB_RES"     // content → popup: job analysis result
   | "INSERT_ANSWER"       // popup → content: insert edited answer into textarea
   | "INSERT_ANSWER_RES"   // content → popup: insertion result
+  | "PROFILE_SYNC_PUSH"   // dashboard → background (external): sync CandidateProfile into extension storage
+  | "PROFILE_SYNC_RES"    // background → dashboard (external): sync ack/error
+  | "EVENT_LOG"           // extension → dashboard: autofill/undo activity event payload
+  | "GET_EVENT_LOG"       // dashboard/popup → background: fetch queued EVENT_LOG items
+  | "GET_EVENT_LOG_RES"   // background → dashboard/popup: queued EVENT_LOG items
+  | "SETTINGS_SYNC_PUSH"  // dashboard → background: sync extension automation settings
+  | "SETTINGS_SYNC_RES"   // background → dashboard: settings sync ack/error
+  | "GET_SETTINGS"        // content/popup → background: read persisted extension settings
+  | "GET_SETTINGS_RES"    // background → content/popup: settings response
   | "PING"                // health check
   | "PONG";               // health check response
 
@@ -232,6 +241,47 @@ export interface InsertAnswerResult {
   message: string;
 }
 
+export interface ProfileSyncResPayload {
+  success: boolean;
+  reason?: string;
+  updatedAt?: string;
+}
+
+export interface AutofillEventLog {
+  id: string;
+  eventType: "autofill" | "undo" | "manual_fill";
+  tabHost: string;
+  tabUrl?: string;
+  timestamp: string;
+  fieldsFilledCount: number;
+  detectedFieldsCount: number;
+  success: boolean;
+  message: string;
+}
+
+export interface GetEventLogPayload {
+  clear?: boolean;
+}
+
+export interface GetEventLogResPayload {
+  success: boolean;
+  events: AutofillEventLog[];
+  reason?: string;
+}
+
+export interface ExtensionSettings {
+  showFloatingButton: boolean;
+  autoDetect: boolean;
+  confirmBeforeFill: boolean;
+  updatedAt?: string;
+}
+
+export interface SettingsSyncResPayload {
+  success: boolean;
+  settings?: ExtensionSettings;
+  reason?: string;
+}
+
 export type TriggerAutofillMessage = Message<"TRIGGER_AUTOFILL">;
 export type AutofillResMessage = Message<"AUTOFILL_RES", AutofillExecutionResult>;
 export type UndoAutofillMessage = Message<"UNDO_AUTOFILL">;
@@ -243,6 +293,15 @@ export type AnalyzeJobMessage = Message<"ANALYZE_JOB", AnalyzeJobPayload>;
 export type AnalyzeJobResMessage = Message<"ANALYZE_JOB_RES", JobAnalysisResult>;
 export type InsertAnswerMessage = Message<"INSERT_ANSWER", InsertAnswerPayload>;
 export type InsertAnswerResMessage = Message<"INSERT_ANSWER_RES", InsertAnswerResult>;
+export type ProfileSyncPushMessage = Message<"PROFILE_SYNC_PUSH", CandidateProfile>;
+export type ProfileSyncResMessage = Message<"PROFILE_SYNC_RES", ProfileSyncResPayload>;
+export type EventLogMessage = Message<"EVENT_LOG", AutofillEventLog>;
+export type GetEventLogMessage = Message<"GET_EVENT_LOG", GetEventLogPayload>;
+export type GetEventLogResMessage = Message<"GET_EVENT_LOG_RES", GetEventLogResPayload>;
+export type SettingsSyncPushMessage = Message<"SETTINGS_SYNC_PUSH", ExtensionSettings>;
+export type SettingsSyncResMessage = Message<"SETTINGS_SYNC_RES", SettingsSyncResPayload>;
+export type GetSettingsMessage = Message<"GET_SETTINGS">;
+export type GetSettingsResMessage = Message<"GET_SETTINGS_RES", ExtensionSettings>;
 export type PingMessage = Message<"PING">;
 export type PongMessage = Message<"PONG", { version: string }>;
 
@@ -263,5 +322,14 @@ export type AnyMessage =
   | AnalyzeJobResMessage
   | InsertAnswerMessage
   | InsertAnswerResMessage
+  | ProfileSyncPushMessage
+  | ProfileSyncResMessage
+  | EventLogMessage
+  | GetEventLogMessage
+  | GetEventLogResMessage
+  | SettingsSyncPushMessage
+  | SettingsSyncResMessage
+  | GetSettingsMessage
+  | GetSettingsResMessage
   | PingMessage
   | PongMessage;

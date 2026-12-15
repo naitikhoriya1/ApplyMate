@@ -2,24 +2,44 @@
  * ApplyMate — Trusted-Origin CORS Helper
  *
  * Prevents arbitrary third-party websites from calling local ApplyMate API
- * endpoints. Allows only:
- *  - Local dashboard dev origins (localhost / 127.0.0.1)
- *  - WebExtension origins (safari-web-extension://, chrome-extension://, moz-extension://)
+ * endpoints. Reuses the centralized dashboard origin allowlist in
+ * `src/lib/security/origins.ts` (keep synced with `extension/manifest.json`
+ * -> `externally_connectable.matches`).
  */
 
-const ALLOWED_LOCAL_ORIGINS = new Set([
-  "http://localhost:3000",
-  "http://127.0.0.1:3000",
-]);
+import { getAllowedDashboardOrigins } from "./origins.ts";
+
+function resolveConfiguredOrigins(): Set<string> {
+  const envOrigin =
+    (typeof process !== "undefined"
+      ? process.env.APPLYMATE_PROD_ORIGIN ?? process.env.NEXT_PUBLIC_DASHBOARD_ORIGIN
+      : undefined) ?? "";
+
+  return new Set(getAllowedDashboardOrigins(envOrigin ? [envOrigin] : []));
+}
+
+function resolveTrustedExtensionIds(): Set<string> | null {
+  const raw =
+    (typeof process !== "undefined"
+      ? process.env.APPLYMATE_TRUSTED_EXTENSION_IDS
+      : undefined) ?? "";
+  const ids = raw
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  return ids.length > 0 ? new Set(ids) : null;
+}
 
 export function isTrustedOrigin(origin: string | null): boolean {
   if (!origin) return true; // Same-origin or server-to-server request without Origin header
-  if (ALLOWED_LOCAL_ORIGINS.has(origin)) return true;
-  return (
-    origin.startsWith("safari-web-extension://") ||
-    origin.startsWith("chrome-extension://") ||
-    origin.startsWith("moz-extension://")
-  );
+  if (resolveConfiguredOrigins().has(origin)) return true;
+
+  const extMatch = origin.match(/^(?:safari-web-extension|chrome-extension|moz-extension):\/\/([^/]+)$/);
+  if (!extMatch) return false;
+
+  const allowlistedIds = resolveTrustedExtensionIds();
+  if (!allowlistedIds) return true;
+  return allowlistedIds.has(extMatch[1]);
 }
 
 export function getCorsHeaders(req: Request): Record<string, string> {
@@ -34,4 +54,3 @@ export function getCorsHeaders(req: Request): Record<string, string> {
     Vary: "Origin",
   };
 }
-

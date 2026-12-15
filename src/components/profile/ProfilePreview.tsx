@@ -21,7 +21,7 @@ import { LinkedinIcon, GithubIcon } from "@/components/ui/Icons";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import type { CandidateProfile } from "@/types/profile";
-import { formatMonthYear } from "@/utils";
+import { formatMonthYear, toSafeHttpUrl } from "@/utils";
 
 interface ProfilePreviewProps {
   profile: CandidateProfile;
@@ -29,6 +29,9 @@ interface ProfilePreviewProps {
 
 export function ProfilePreview({ profile }: ProfilePreviewProps) {
   const { personal, social, experience, education, skills, preferences } = profile;
+  const safeLinkedin = toSafeHttpUrl(social.linkedin);
+  const safeGithub = toSafeHttpUrl(social.github);
+  const safePortfolio = toSafeHttpUrl(social.portfolio);
 
   return (
     <Card className="overflow-hidden">
@@ -72,33 +75,33 @@ export function ProfilePreview({ profile }: ProfilePreviewProps) {
         </div>
 
         {/* Social links */}
-        {(social.linkedin || social.github || social.portfolio) && (
+        {(safeLinkedin || safeGithub || safePortfolio) && (
           <div className="mt-3 flex flex-wrap gap-2">
-            {social.linkedin && (
+            {safeLinkedin && (
               <a
-                href={social.linkedin}
+                href={safeLinkedin}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
               >
                 <LinkedinIcon size={12} /> LinkedIn
               </a>
             )}
-            {social.github && (
+            {safeGithub && (
               <a
-                href={social.github}
+                href={safeGithub}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
               >
                 <GithubIcon size={12} /> GitHub
               </a>
             )}
-            {social.portfolio && (
+            {safePortfolio && (
               <a
-                href={social.portfolio}
+                href={safePortfolio}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
               >
                 <Globe size={12} /> Portfolio
@@ -184,37 +187,48 @@ export function ProfilePreview({ profile }: ProfilePreviewProps) {
         )}
 
         {/* Preferences */}
-        {preferences && (
-          <div className="mt-5 border-t border-zinc-100 dark:border-zinc-800 pt-5">
-            <div className="flex items-center gap-2 mb-3">
-              <Sliders size={13} className="text-zinc-400" />
-              <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
-                Preferences
-              </p>
-            </div>
-            <div className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-              <p>
-                <strong className="text-zinc-800 dark:text-zinc-200">Auth:</strong>{" "}
-                {preferences.workAuthorization}
-              </p>
-              <p>
-                <strong className="text-zinc-800 dark:text-zinc-200">Notice:</strong>{" "}
-                {preferences.noticePeriod}
-              </p>
-              {preferences.desiredSalary && (
-                <p>
-                  <strong className="text-zinc-800 dark:text-zinc-200">Desired:</strong>{" "}
-                  {preferences.desiredSalary} ({preferences.currency})
+        {preferences &&
+          (preferences.workAuthorization ||
+            preferences.noticePeriod ||
+            preferences.desiredSalary ||
+            preferences.openToRemote ||
+            preferences.willingToRelocate) && (
+            <div className="mt-5 border-t border-zinc-100 dark:border-zinc-800 pt-5">
+              <div className="flex items-center gap-2 mb-3">
+                <Sliders size={13} className="text-zinc-400" />
+                <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
+                  Preferences
                 </p>
-              )}
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {preferences.openToRemote && <Badge variant="info">Remote</Badge>}
-                {preferences.willingToRelocate && <Badge variant="default">Relocation</Badge>}
-                {!preferences.requiresSponsorship && <Badge variant="success">No Visa Needed</Badge>}
+              </div>
+              <div className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                {preferences.workAuthorization && (
+                  <p>
+                    <strong className="text-zinc-800 dark:text-zinc-200">Auth:</strong>{" "}
+                    {preferences.workAuthorization}
+                  </p>
+                )}
+                {preferences.noticePeriod && (
+                  <p>
+                    <strong className="text-zinc-800 dark:text-zinc-200">Notice:</strong>{" "}
+                    {preferences.noticePeriod}
+                  </p>
+                )}
+                {preferences.desiredSalary && (
+                  <p>
+                    <strong className="text-zinc-800 dark:text-zinc-200">Desired:</strong>{" "}
+                    {preferences.desiredSalary} ({preferences.currency})
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {preferences.openToRemote && <Badge variant="info">Remote</Badge>}
+                  {preferences.willingToRelocate && <Badge variant="default">Relocation</Badge>}
+                  {preferences.workAuthorization && !preferences.requiresSponsorship && (
+                    <Badge variant="success">No Visa Needed</Badge>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
       </CardContent>
     </Card>
   );

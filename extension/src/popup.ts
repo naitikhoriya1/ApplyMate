@@ -31,15 +31,14 @@ import {
   generateLocalCoverLetter,
   type CoverLetterFormat,
 } from "../../src/lib/ai/localCoverLetter";
+import { getDashboardApiUrl, getDashboardPageUrl } from "./dashboardUrl";
+import { truncate } from "../../src/utils/index";
+import { computeProfileCompletion } from "../../src/lib/profile/completion";
 
 // ─── Extension API shim (Safari / Chrome) ───────────────────────────────────
 const ext = (typeof browser !== "undefined" ? browser : chrome) as typeof chrome;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-function truncate(str: string, max: number): string {
-  return str.length <= max ? str : str.slice(0, max - 1) + "…";
-}
-
 function formatTimeAgo(ts: number): string {
   const diff = Math.floor((Date.now() - ts) / 1000);
   if (diff < 5)  return "just now";
@@ -50,25 +49,6 @@ function formatTimeAgo(ts: number): string {
 
 function initials(first: string, last: string): string {
   return ((first[0] ?? "") + (last[0] ?? "")).toUpperCase() || "?";
-}
-
-/** Rough profile completeness score 0–100 */
-function computeCompletion(p: CandidateProfile): number {
-  let score = 0;
-  const max = 10;
-
-  if (p.personal.firstName && p.personal.lastName) score++;
-  if (p.personal.email) score++;
-  if (p.personal.phone) score++;
-  if (p.personal.location) score++;
-  if (p.personal.professionalTitle) score++;
-  if (p.personal.bio && p.personal.bio.length > 20) score++;
-  if (p.social.linkedin) score++;
-  if (p.social.github || p.social.portfolio) score++;
-  if (p.experience.length > 0) score++;
-  if (p.education.length > 0) score++;
-
-  return Math.round((score / max) * 100);
 }
 
 // ─── DOM refs ─────────────────────────────────────────────────────────────────
@@ -180,9 +160,9 @@ function renderProfile(profile: CandidateProfile): void {
 
   profileAvatar.textContent = initials(firstName, lastName);
   profileName.textContent   = `${firstName} ${lastName}`.trim();
-  profileJobTitle.textContent = truncate(professionalTitle || "Candidate", 60);
+  profileJobTitle.textContent = truncate(professionalTitle || "Candidate", 60, "…");
 
-  const pct = computeCompletion(profile);
+  const pct = computeProfileCompletion(profile);
   completionBar.style.width = `${pct}%`;
   completionPct.textContent = `${pct}%`;
 }
@@ -199,10 +179,10 @@ function renderPageInfo(payload: { title: string; url: string; host: string; tim
     return;
   }
 
-  pageTitle.textContent = truncate(payload.title || "(no title)", 55);
+  pageTitle.textContent = truncate(payload.title || "(no title)", 55, "…");
   pageTitle.className = "site-val";
   pageHost.textContent = payload.host || "—";
-  pageUrl.textContent  = truncate(payload.url, 48);
+  pageUrl.textContent  = truncate(payload.url, 48, "…");
   pageUrl.className    = "site-val url";
   lastPageTs           = payload.timestamp;
   lastUpdated.textContent = formatTimeAgo(lastPageTs);
@@ -224,7 +204,7 @@ function renderFormDetection(form: { detected: boolean; platform: string; fields
     formDetectIcon.setAttribute("stroke", "#10b981");
     formDetectStatus.textContent = `Form Detected — ${form.fieldsCount} field${form.fieldsCount !== 1 ? "s" : ""}`;
     formDetectDesc.textContent = form.detectedFields.length > 0
-      ? truncate(form.detectedFields.join(", "), 60)
+      ? truncate(form.detectedFields.join(", "), 60, "…")
       : "Application fields ready to fill";
 
     if (form.platform && form.platform !== "None") {
@@ -308,7 +288,7 @@ function renderAutofillResult(result: AutofillExecutionResult | null | undefined
     .map((f) => {
       const subText =
         f.status === "filled" && f.valueFilled
-          ? truncate(f.valueFilled, 38)
+          ? truncate(f.valueFilled, 38, "…")
           : f.reason;
       const needsManual = f.status !== "filled";
       const defaultVal = escapeHtml(f.suggestedValue ?? "");
@@ -377,6 +357,14 @@ async function loadAll(): Promise<void> {
     const payload = pageRes.value.payload;
     renderPageInfo(payload);
     renderFormDetection(payload.formDetection);
+
+    try {
+      const stored = await ext.storage.local.get(JOB_ANALYSIS_KEY);
+      const savedJob = stored?.[JOB_ANALYSIS_KEY] as JobAnalysisResult | undefined;
+      if (savedJob && savedJob.sourceUrl && savedJob.sourceUrl === payload.url) {
+        renderJobAnalysis(savedJob);
+      }
+    } catch {}
   } else {
     renderPageInfo(null);
     renderFormDetection(null);
@@ -414,7 +402,7 @@ async function triggerAutofill(): Promise<void> {
         autofillBtnSub.textContent  = "Review below";
       } else {
         autofillBtnText.textContent = "No Fields Filled";
-        autofillBtnSub.textContent  = truncate(message, 28);
+        autofillBtnSub.textContent  = truncate(message, 28, "…");
       }
 
       renderAutofillResult(res.payload);
@@ -602,7 +590,7 @@ async function saveEditedJobAnalysis(): Promise<void> {
 }
 
 // ─── AI Answer Generator handlers ─────────────────────────────────────────────
-const AI_API_ENDPOINT = "http://localhost:3000/api/ai/answer";
+const AI_API_ENDPOINT = getDashboardApiUrl("/api/ai/answer");
 
 function getSelectedQuestion(): string {
   if (aiQuestionSelect.value === "__custom__") {
@@ -640,7 +628,8 @@ async function handleGenerateAiAnswer(): Promise<void> {
     if (!res.ok || !data.answer) {
       aiStatusMsg.textContent = truncate(
         data.error ?? "AI unavailable — write/edit manually.",
-        45
+        45,
+        "…"
       );
       return;
     }
@@ -691,7 +680,7 @@ async function handleInsertAiAnswer(): Promise<void> {
 // ─── Cover Letter & Application Email Generator ──────────────────────────────
 let coverLetterVariant = 0;
 
-function generateCoverLetterDraft(regenerate: boolean): void {
+async function generateCoverLetterDraft(regenerate: boolean): Promise<void> {
   if (!loadedProfile) {
     clStatusMsg.textContent = "Profile not loaded yet.";
     return;
@@ -704,15 +693,53 @@ function generateCoverLetterDraft(regenerate: boolean): void {
   }
 
   const format = clFormatSelect.value as CoverLetterFormat;
-  const result = generateLocalCoverLetter({
+  clGenerateBtn.disabled = true;
+  clRegenerateBtn.disabled = true;
+  clStatusMsg.textContent = "Generating…";
+
+  try {
+    const res = await fetch(getDashboardApiUrl("/api/ai/cover-letter"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        format,
+        profile: loadedProfile,
+        jobContext: currentJobAnalysis ?? undefined,
+        variant: coverLetterVariant,
+        useAI: true,
+      }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { content?: string; mode?: "ai" | "local" };
+      if (data.content) {
+        clTextarea.value = data.content;
+        clStatusMsg.textContent =
+          data.mode === "ai"
+            ? regenerate
+              ? "Regenerated (AI)"
+              : "Generated (AI)"
+            : regenerate
+              ? "Regenerated"
+              : "Generated";
+        return;
+      }
+    }
+  } catch {
+    // Offline or Dashboard API closed — fall back seamlessly to local deterministic draft
+  } finally {
+    clGenerateBtn.disabled = false;
+    clRegenerateBtn.disabled = false;
+  }
+
+  const fallback = generateLocalCoverLetter({
     format,
     profile: loadedProfile,
     jobContext: currentJobAnalysis ?? undefined,
     variant: coverLetterVariant,
   });
 
-  clTextarea.value = result.content;
-  clStatusMsg.textContent = regenerate ? "Regenerated" : "Generated";
+  clTextarea.value = fallback.content;
+  clStatusMsg.textContent = regenerate ? "Regenerated (Local)" : "Generated (Local)";
 }
 
 async function handleCopyCoverLetter(): Promise<void> {
@@ -751,6 +778,12 @@ async function handleInsertCoverLetter(): Promise<void> {
 
 // ─── Boot ─────────────────────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll<HTMLAnchorElement>("a[href^='http://localhost:3000/']").forEach((a) => {
+    try {
+      const path = new URL(a.href).pathname;
+      a.href = getDashboardPageUrl(path);
+    } catch {}
+  });
   loadAll();
   refreshBtn.addEventListener("click", loadAll);
   retryBtn.addEventListener("click",   loadAll);
@@ -766,8 +799,12 @@ document.addEventListener("DOMContentLoaded", () => {
   aiGenerateBtn.addEventListener("click", handleGenerateAiAnswer);
   aiCopyBtn.addEventListener("click", handleCopyAiAnswer);
   aiInsertBtn.addEventListener("click", handleInsertAiAnswer);
-  clGenerateBtn.addEventListener("click", () => generateCoverLetterDraft(false));
-  clRegenerateBtn.addEventListener("click", () => generateCoverLetterDraft(true));
+  clGenerateBtn.addEventListener("click", () => {
+    void generateCoverLetterDraft(false);
+  });
+  clRegenerateBtn.addEventListener("click", () => {
+    void generateCoverLetterDraft(true);
+  });
   clCopyBtn.addEventListener("click", handleCopyCoverLetter);
   clInsertBtn.addEventListener("click", handleInsertCoverLetter);
   reviewList.addEventListener("click", (e) => {

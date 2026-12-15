@@ -20,14 +20,34 @@ interface PersonalInfoFormProps {
   personal: PersonalInfo;
   social: SocialLinks;
   onSave: (personal: PersonalInfo, social: SocialLinks) => void;
+  defaultEditing?: boolean;
+  saveLabel?: string;
+  onDraftChange?: (personal: PersonalInfo, social: SocialLinks) => void;
 }
 
-export function PersonalInfoForm({ personal, social, onSave }: PersonalInfoFormProps) {
+export function PersonalInfoForm({
+  personal,
+  social,
+  onSave,
+  defaultEditing = false,
+  saveLabel = "Save changes",
+  onDraftChange,
+}: PersonalInfoFormProps) {
   const [p, setP] = useState<PersonalInfo>(personal);
   const [s, setS] = useState<SocialLinks>(social);
   const [pErrors, setPErrors] = useState<ValidationErrors<PersonalInfo>>({});
   const [sErrors, setSErrors] = useState<ValidationErrors<SocialLinks>>({});
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(defaultEditing);
+
+  function updatePersonalDraft(nextP: PersonalInfo) {
+    setP(nextP);
+    onDraftChange?.(nextP, s);
+  }
+
+  function updateSocialDraft(nextS: SocialLinks) {
+    setS(nextS);
+    onDraftChange?.(p, nextS);
+  }
 
   function handleSave() {
     const pe = validatePersonal(p);
@@ -36,7 +56,9 @@ export function PersonalInfoForm({ personal, social, onSave }: PersonalInfoFormP
     setSErrors(se);
     if (!isValid(pe) || !isValid(se)) return;
     onSave(p, s);
-    setEditing(false);
+    if (!defaultEditing) {
+      setEditing(false);
+    }
   }
 
   function handleCancel() {
@@ -44,7 +66,10 @@ export function PersonalInfoForm({ personal, social, onSave }: PersonalInfoFormP
     setS(social);
     setPErrors({});
     setSErrors({});
-    setEditing(false);
+    onDraftChange?.(personal, social);
+    if (!defaultEditing) {
+      setEditing(false);
+    }
   }
 
   const field = (
@@ -55,7 +80,7 @@ export function PersonalInfoForm({ personal, social, onSave }: PersonalInfoFormP
     <FormField label={label} error={pErrors[key]} required={opts?.required}>
       <Input
         value={p[key]}
-        onChange={(e) => setP({ ...p, [key]: e.target.value })}
+        onChange={(e) => updatePersonalDraft({ ...p, [key]: e.target.value })}
         disabled={!editing}
         error={!!pErrors[key]}
         placeholder={opts?.placeholder}
@@ -73,7 +98,7 @@ export function PersonalInfoForm({ personal, social, onSave }: PersonalInfoFormP
     <FormField label={label} error={sErrors[key]}>
       <Input
         value={s[key]}
-        onChange={(e) => setS({ ...s, [key]: e.target.value })}
+        onChange={(e) => updateSocialDraft({ ...s, [key]: e.target.value })}
         disabled={!editing}
         error={!!sErrors[key]}
         placeholder={placeholder}
@@ -92,8 +117,10 @@ export function PersonalInfoForm({ personal, social, onSave }: PersonalInfoFormP
           action={
             editing ? (
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={handleCancel}>Cancel</Button>
-                <Button size="sm" onClick={handleSave}>Save changes</Button>
+                {!defaultEditing && (
+                  <Button size="sm" variant="outline" onClick={handleCancel}>Cancel</Button>
+                )}
+                <Button size="sm" onClick={handleSave}>{saveLabel}</Button>
               </div>
             ) : (
               <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>Edit</Button>
@@ -128,7 +155,7 @@ export function PersonalInfoForm({ personal, social, onSave }: PersonalInfoFormP
           <FormField label="Professional Bio" hint="A short summary used in cover letters and profiles.">
             <Textarea
               value={p.bio}
-              onChange={(e) => setP({ ...p, bio: e.target.value })}
+              onChange={(e) => updatePersonalDraft({ ...p, bio: e.target.value })}
               disabled={!editing}
               rows={3}
               placeholder="Describe your expertise and what you're looking for..."

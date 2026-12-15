@@ -53,7 +53,7 @@ function makeMockNode(
   };
   for (const child of noiseChildren) {
     child.parentNode = {
-      removeChild() {},
+      removeChild() { },
     } as unknown as MockNode;
   }
   return node;
@@ -128,7 +128,7 @@ test("LinkedIn adapter extracts job details and strips unrelated navigation/simi
 
   const doc = makeMockDoc({
     ".job-details-jobs-unified-top-card__job-title h1": makeMockNode("H1", "SDET - Frontend & API"),
-    ".job-details-jobs-unified-top-card__company-name a": makeMockNode("A", "Fibe India"),
+    ".job-details-jobs-unified-top-card__company-name a": makeMockNode("A", "Company Name"),
     ".job-details-jobs-unified-top-card__primary-description-container .tvm__text": makeMockNode("SPAN", "Delhi, India"),
     ".job-details-jobs-unified-top-card__job-insight": makeMockNode("LI", "Full-time"),
     ".jobs-description__content": makeMockNode("DIV", descText, {}, [navNoise, similarNoise]),
@@ -143,7 +143,7 @@ test("LinkedIn adapter extracts job details and strips unrelated navigation/simi
 
   assert.strictEqual(result.platform, "LinkedIn");
   assert.strictEqual(result.jobTitle, "SDET - Frontend & API");
-  assert.strictEqual(result.companyName, "Fibe India");
+  assert.strictEqual(result.companyName, "Company Name");
   assert.strictEqual(result.location, "Delhi, India");
   assert.strictEqual(result.employmentType, "Full-time");
   assert.strictEqual(result.experienceRequired, "1-3 years");

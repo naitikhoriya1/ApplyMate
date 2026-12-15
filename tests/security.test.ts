@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { isTrustedOrigin, getCorsHeaders } from "../src/lib/security/cors.ts";
+import {
+  InMemoryRateLimiter,
+  checkOptionalBearerAuth,
+  parseJsonWithSizeLimit,
+  isRequestOriginAllowed,
+} from "../src/lib/security/apiCore.ts";
 
 test("Manifest enforces minimum required permissions and strict CSP", () => {
   const manifestPath = path.resolve("extension/manifest.json");
@@ -48,6 +54,68 @@ test("Extension scripts contain no hardcoded OpenAI keys or secrets", () => {
     const content = fs.readFileSync(path.resolve(f), "utf8");
     assert.ok(!/sk-[a-zA-Z0-9]{20,}/.test(content), `Found key-like token in ${f}`);
     assert.ok(!content.includes("OPENAI_API_KEY"), `Found OPENAI_API_KEY reference in ${f}`);
+  }
+});
+
+test("Trusted-origin extension ID allowlist restricts extension callers when configured", () => {
+  const prev = process.env.APPLYMATE_TRUSTED_EXTENSION_IDS;
+  process.env.APPLYMATE_TRUSTED_EXTENSION_IDS = "allowed-id-1,allowed-id-2";
+
+  try {
+    assert.strictEqual(isTrustedOrigin("safari-web-extension://allowed-id-1"), true);
+    assert.strictEqual(isTrustedOrigin("chrome-extension://allowed-id-2"), true);
+    assert.strictEqual(isTrustedOrigin("safari-web-extension://rogue-extension"), false);
+  } finally {
+    if (prev !== undefined) {
+      process.env.APPLYMATE_TRUSTED_EXTENSION_IDS = prev;
+    } else {
+      delete process.env.APPLYMATE_TRUSTED_EXTENSION_IDS;
+    }
+  }
+});
+
+test("API guard enforces rate limiting, optional bearer auth, body size cap, and cross-site blocks", async () => {
+  const limiter = new InMemoryRateLimiter();
+  assert.strictEqual(limiter.check("ai:test", 2, 60_000, 1000).allowed, true);
+  assert.strictEqual(limiter.check("ai:test", 2, 60_000, 1001).allowed, true);
+  const blocked = limiter.check("ai:test", 2, 60_000, 1002);
+  assert.strictEqual(blocked.allowed, false);
+  assert.ok(blocked.retryAfterSeconds >= 1);
+
+  assert.strictEqual(
+    checkOptionalBearerAuth(
+      new Request("http://localhost:3000/api/ai/answer", {
+        headers: { authorization: "Bearer secret-123" },
+      }),
+      "secret-123"
+    ),
+    true
+  );
+  assert.strictEqual(
+    checkOptionalBearerAuth(
+      new Request("http://localhost:3000/api/ai/answer", {
+        headers: { authorization: "Bearer wrong-key" },
+      }),
+      "secret-123"
+    ),
+    false
+  );
+
+  const crossSiteReq = new Request("http://localhost:3000/api/ai/answer", {
+    headers: { "sec-fetch-site": "cross-site" },
+  });
+  assert.strictEqual(isRequestOriginAllowed(crossSiteReq), false);
+
+  const oversized = await parseJsonWithSizeLimit(
+    new Request("http://localhost:3000/api/ai/answer", {
+      method: "POST",
+      body: JSON.stringify({ data: "x".repeat(500) }),
+    }),
+    100
+  );
+  assert.strictEqual(oversized.ok, false);
+  if (!oversized.ok) {
+    assert.strictEqual(oversized.status, 413);
   }
 });
 

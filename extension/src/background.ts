@@ -4,29 +4,83 @@
  * Runs as a Manifest V3 Service Worker.
  *
  * Responsibilities:
- *  1. Seed default candidate profile into browser.storage.local on install.
- *  2. Receive PAGE_INFO messages from content scripts and cache them per tab.
- *  3. Serve GET_PROFILE requests to content scripts & popup.
- *  4. Route TRIGGER_AUTOFILL messages between popup and active content script.
- *  5. Answer PING health-check messages.
+ *  1. Receive PAGE_INFO messages from content scripts and cache them per tab.
+ *  2. Serve GET_PROFILE and GET_SETTINGS requests to content scripts & popup.
+ *  3. Route autofill/undo/analyze commands between popup and active content script.
+ *  4. Answer PING health-check messages.
+ *  5. Validate and handle Dashboard <-> Extension sync bridge messages.
  */
 
-import type {
-  AnyMessage,
-  PageInfoPayload,
-  PageInfoResMessage,
-  GetProfileResMessage,
-  PongMessage,
-} from "./types.ts";
-import type { CandidateProfile } from "../../src/types/profile.ts";
-import { DEFAULT_PROFILE } from "../../src/lib/profile/defaultProfile.ts";
+import type { AnyMessage, PageInfoPayload } from "./types.ts";
+import {
+  EventLogQueue,
+  EXTERNAL_EVENT_LOGS_KEY,
+  handleExternalBridgeMessage,
+} from "./externalBridge.ts";
+import {
+  type BackgroundRouterDeps,
+  isTrustedInternalSender,
+  makeRelayFallback,
+  routeInternalMessage,
+} from "./backgroundRouter.ts";
 
 const ext = (typeof browser !== "undefined" ? browser : chrome) as typeof chrome;
+const USES_PROMISE_API = typeof browser !== "undefined";
 const EXTENSION_VERSION = "1.0.0";
-const STORAGE_PROFILE_KEY = "applymate_profile";
 
-// In-memory tab cache: tabId -> PageInfoPayload
+const ROUTABLE_INTERNAL_TYPES = new Set<string>([
+  "PAGE_INFO",
+  "PAGE_INFO_REQ",
+  "GET_PROFILE",
+  "GET_SETTINGS",
+  "TRIGGER_AUTOFILL",
+  "UNDO_AUTOFILL",
+  "FILL_SINGLE_FIELD",
+  "RERUN_DETECTION",
+  "ANALYZE_JOB",
+  "INSERT_ANSWER",
+  "PING",
+  "EVENT_LOG",
+  "GET_EVENT_LOG",
+  "SETTINGS_SYNC_PUSH",
+  "PROFILE_SYNC_PUSH",
+]);
+
+// In-memory tab cache & storage-backed event-log buffer for Dashboard pull sync
 const tabPageInfo = new Map<number, PageInfoPayload>();
+const eventLogQueue = new EventLogQueue((events) => {
+  void writeExtensionStorage({ [EXTERNAL_EVENT_LOGS_KEY]: events }).catch(() => {});
+});
+let eventLogHydrated = false;
+
+async function ensureEventLogHydrated(): Promise<void> {
+  if (eventLogHydrated) return;
+  eventLogHydrated = true;
+  const data = await readExtensionStorage(EXTERNAL_EVENT_LOGS_KEY);
+  eventLogQueue.hydrate(data?.[EXTERNAL_EVENT_LOGS_KEY]);
+}
+
+function writeExtensionStorage(items: Record<string, unknown>): Promise<void> {
+  return new Promise((resolve, reject) => {
+    try {
+      const maybePromise: unknown = ext.storage.local.set(items, () => {
+        const err = ext.runtime?.lastError;
+        if (err) reject(new Error(err.message));
+        else resolve();
+      });
+      if (
+        maybePromise &&
+        typeof maybePromise === "object" &&
+        "then" in maybePromise &&
+        typeof (maybePromise as Promise<void>).then === "function"
+      ) {
+        (maybePromise as Promise<void>).then(resolve, reject);
+      }
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 ext.runtime.onInstalled.addListener(({ reason }) => {
@@ -38,198 +92,156 @@ ext.tabs.onRemoved.addListener((tabId) => {
   tabPageInfo.delete(tabId);
 });
 
-// ─── Helper to parse host safely ──────────────────────────────────────────────
-function getHost(urlStr: string): string {
-  try {
-    return new URL(urlStr).hostname;
-  } catch {
-    return "—";
-  }
+function readExtensionStorage(key: string): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => {
+    try {
+      if (USES_PROMISE_API) {
+        const promise = (
+          ext.storage.local.get as unknown as (k: string) => Promise<Record<string, unknown>>
+        )(key);
+        Promise.resolve(promise)
+          .then((res) => resolve(res ?? {}))
+          .catch(() => resolve({}));
+        return;
+      }
+      ext.storage.local.get(key, (res) => {
+        if (ext.runtime?.lastError) resolve({});
+        else resolve(res ?? {});
+      });
+    } catch {
+      resolve({});
+    }
+  });
 }
 
-// ─── Message router ───────────────────────────────────────────────────────────
+function queryActiveTab(): Promise<chrome.tabs.Tab | null> {
+  return new Promise((resolve) => {
+    try {
+      if (USES_PROMISE_API) {
+        const promise = (
+          ext.tabs.query as unknown as (q: chrome.tabs.QueryInfo) => Promise<chrome.tabs.Tab[]>
+        )({ active: true, currentWindow: true });
+        Promise.resolve(promise)
+          .then((tabs) => resolve(tabs?.[0] ?? null))
+          .catch(() => resolve(null));
+        return;
+      }
+      ext.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        if (ext.runtime?.lastError) resolve(null);
+        else resolve(tabs?.[0] ?? null);
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function sendMessageToTab(tabId: number, message: AnyMessage): Promise<AnyMessage | null> {
+  return new Promise((resolve) => {
+    try {
+      if (USES_PROMISE_API) {
+        // Safari `browser.tabs.sendMessage(tabId, message)` treats a 3rd arg as `options`,
+        // not a callback — call with 2 args and await the returned Promise.
+        const promise = (
+          ext.tabs.sendMessage as unknown as (id: number, msg: AnyMessage) => Promise<AnyMessage>
+        )(tabId, message);
+        Promise.resolve(promise)
+          .then((res) => resolve(res ?? null))
+          .catch(() => resolve(null));
+        return;
+      }
+      ext.tabs.sendMessage(tabId, message, (res) => {
+        if (ext.runtime?.lastError) resolve(null);
+        else resolve((res as AnyMessage) ?? null);
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+const routerDeps: BackgroundRouterDeps = {
+  extensionVersion: EXTENSION_VERSION,
+  get runtimeId() {
+    return ext.runtime?.id;
+  },
+  tabPageInfo,
+  eventLogQueue,
+  ensureEventLogHydrated,
+  readStorage: readExtensionStorage,
+  writeStorage: writeExtensionStorage,
+  queryActiveTab,
+  sendMessageToTab,
+};
+
+// ─── Internal Message Router ──────────────────────────────────────────────────
 ext.runtime.onMessage.addListener(
   (
     message: AnyMessage,
     sender: chrome.runtime.MessageSender,
     sendResponse: (response: AnyMessage) => void
   ) => {
-    // Reject messages from untrusted external webpages or other extensions
-    if (sender.id && ext.runtime?.id && sender.id !== ext.runtime.id) {
+    if (!isTrustedInternalSender(sender, ext.runtime?.id)) {
+      return false;
+    }
+    if (!message || !ROUTABLE_INTERNAL_TYPES.has(message.type)) {
       return false;
     }
 
-    switch (message.type) {
-      // Content script -> background: store detected page metadata
-      case "PAGE_INFO": {
-        const tabId = sender.tab?.id;
-        if (tabId !== undefined && message.payload) {
-          tabPageInfo.set(tabId, message.payload);
-          console.log(
-            `[ApplyMate SW] Tab ${tabId} cached — "${message.payload.title}" (${message.payload.host}) — Form: ${message.payload.formDetection?.detected}`
-          );
-        }
-        const res: PageInfoResMessage = { type: "PAGE_INFO_RES", payload: null };
-        sendResponse(res);
-        return false;
-      }
-
-      // Popup -> background: return current active tab page info
-      case "PAGE_INFO_REQ": {
-        ext.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-          const activeTab = tabs[0];
-          if (!activeTab || activeTab.id === undefined) {
-            sendResponse({ type: "PAGE_INFO_RES", payload: null });
-            return;
-          }
-
-          // 1. Check in-memory cache from content script
-          const cached = tabPageInfo.get(activeTab.id);
-          if (cached) {
-            sendResponse({ type: "PAGE_INFO_RES", payload: cached });
-            return;
-          }
-
-          // 2. Fallback: extract directly from tab object if content script hasn't reported
-          if (activeTab.url) {
-            const fallback: PageInfoPayload = {
-              title: activeTab.title || "(Untitled Page)",
-              url: activeTab.url,
-              host: getHost(activeTab.url),
-              timestamp: Date.now(),
-              formDetection: {
-                detected: false,
-                platform: "None",
-                fieldsCount: 0,
-                hasResumeUpload: false,
-                detectedFields: [],
-                classifiedTypes: [],
-                confidence: "none",
-              },
-            };
-            tabPageInfo.set(activeTab.id, fallback);
-            sendResponse({ type: "PAGE_INFO_RES", payload: fallback });
-            return;
-          }
-
-          sendResponse({ type: "PAGE_INFO_RES", payload: null });
-        });
-        return true;
-      }
-
-      // Content or Popup -> background: get candidate profile from storage
-      case "GET_PROFILE": {
-        try {
-          ext.storage.local.get(STORAGE_PROFILE_KEY, (res) => {
-            const profile: CandidateProfile = (res?.[STORAGE_PROFILE_KEY] as CandidateProfile) ?? DEFAULT_PROFILE;
-            const response: GetProfileResMessage = {
-              type: "GET_PROFILE_RES",
-              payload: profile,
-            };
-            sendResponse(response);
-          });
-        } catch {
-          const response: GetProfileResMessage = {
-            type: "GET_PROFILE_RES",
-            payload: DEFAULT_PROFILE,
-          };
+    void routeInternalMessage(message, sender, routerDeps)
+      .then((response) => {
+        if (response) {
           sendResponse(response);
         }
-        return true;
-      }
-
-      // Popup -> background: route autofill / undo / manual fill / rerun to active tab
-      case "TRIGGER_AUTOFILL":
-      case "UNDO_AUTOFILL":
-      case "FILL_SINGLE_FIELD":
-      case "RERUN_DETECTION":
-      case "ANALYZE_JOB":
-      case "INSERT_ANSWER": {
-        ext.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-          const activeTab = tabs[0];
-          const makeFallback = (reason: string): AnyMessage => {
-            if (message.type === "TRIGGER_AUTOFILL") {
-              return {
-                type: "AUTOFILL_RES",
-                payload: {
-                  success: false,
-                  filledCount: 0,
-                  totalFieldsFound: 0,
-                  filledFields: [],
-                  summary: {
-                    detectedFields: 0,
-                    filledFields: 0,
-                    skippedFields: 0,
-                    failedFields: 0,
-                    manualAttentionFields: 0,
-                  },
-                  message: reason,
-                },
-              };
-            }
-            if (message.type === "RERUN_DETECTION") {
-              return { type: "PAGE_INFO_RES", payload: null };
-            }
-            if (message.type === "ANALYZE_JOB") {
-              return {
-                type: "ANALYZE_JOB_RES",
-                payload: {
-                  companyName: "",
-                  jobTitle: "",
-                  jobDescription: "",
-                  requiredSkills: [],
-                  preferredSkills: [],
-                  experienceRequired: "",
-                  location: "",
-                  employmentType: "",
-                  platform: "None",
-                  sourceUrl: "",
-                  extractedAt: new Date().toISOString(),
-                },
-              };
-            }
-            if (message.type === "INSERT_ANSWER") {
-              return {
-                type: "INSERT_ANSWER_RES",
-                payload: { success: false, message: reason },
-              };
-            }
-            if (message.type === "UNDO_AUTOFILL") {
-              return {
-                type: "UNDO_AUTOFILL_RES",
-                payload: { success: false, restoredCount: 0, message: reason },
-              };
-            }
-            return {
-              type: "FILL_SINGLE_FIELD_RES",
-              payload: { success: false, message: reason },
-            };
-          };
-
-          if (!activeTab || activeTab.id === undefined) {
-            sendResponse(makeFallback("No active tab found."));
-            return;
-          }
-
-          ext.tabs.sendMessage(activeTab.id, message, (response) => {
-            sendResponse(response ?? makeFallback("Could not reach page content script."));
+      })
+      .catch(() => {
+        if (
+          message.type === "SETTINGS_SYNC_PUSH" ||
+          message.type === "PROFILE_SYNC_PUSH"
+        ) {
+          sendResponse({
+            type:
+              message.type === "SETTINGS_SYNC_PUSH"
+                ? "SETTINGS_SYNC_RES"
+                : "PROFILE_SYNC_RES",
+            payload: { success: false, reason: "Unexpected bridge failure." },
           });
-        });
-        return true;
-      }
+          return;
+        }
+        sendResponse(makeRelayFallback(message.type, "Unexpected background router error."));
+      });
 
-      // Health check
-      case "PING": {
-        const pong: PongMessage = {
-          type: "PONG",
-          payload: { version: EXTENSION_VERSION },
-        };
-        sendResponse(pong);
-        return false;
-      }
-
-      default:
-        return false;
-    }
+    return true;
   }
 );
+
+// ─── External Message Router (Dashboard <-> Extension Bridge) ─────────────────
+// Separate from internal `onMessage`; validates `sender.origin` strictly
+// against the centralized Dashboard allowlist and rejects internal-only commands.
+if (ext.runtime?.onMessageExternal?.addListener) {
+  ext.runtime.onMessageExternal.addListener(
+    (
+      message: unknown,
+      sender: chrome.runtime.MessageSender,
+      sendResponse: (response: AnyMessage) => void
+    ) => {
+      void ensureEventLogHydrated()
+        .then(() =>
+          handleExternalBridgeMessage(
+            message,
+            sender,
+            { set: writeExtensionStorage },
+            eventLogQueue
+          )
+        )
+        .then((res) => sendResponse(res))
+        .catch(() =>
+          sendResponse({
+            type: "PROFILE_SYNC_RES",
+            payload: { success: false, reason: "Unexpected bridge failure." },
+          })
+        );
+      return true;
+    }
+  );
+}

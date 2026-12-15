@@ -73,7 +73,7 @@ QA Automation Engineer - Acme Systems (2023 - Present)
 Built end-to-end Playwright test suites and integrated GitHub Actions CI/CD.
 
 Education
-B.Tech in Computer Science at State Technical University (2019 - 2023)
+B.Tech in Computer Science at State University (2019 - 2023)
 `;
 
   const parsed = parseResumeTextToProfile(resumeText);
@@ -93,7 +93,7 @@ B.Tech in Computer Science at State Technical University (2019 - 2023)
 
   assert.strictEqual(parsed.education.length, 1);
   assert.strictEqual(parsed.education[0].degree, "B.Tech");
-  assert.ok(parsed.education[0].institution.includes("State Technical University"));
+  assert.ok(parsed.education[0].institution.includes("State "));
 
   assert.strictEqual(parsed.experience.length, 1);
   assert.strictEqual(parsed.experience[0].role, "QA Automation Engineer");

@@ -135,6 +135,7 @@ export default function ProfilePage() {
         {/* Editor column */}
         <div className="space-y-5">
           <PersonalInfoForm
+            key={`personal-${profile.updatedAt}`}
             personal={profile.personal}
             social={profile.social}
             onSave={handlePersonalSave}
@@ -156,6 +157,7 @@ export default function ProfilePage() {
           />
 
           <ApplicationPreferencesForm
+            key={`prefs-${profile.updatedAt}`}
             preferences={profile.preferences}
             onSave={handlePreferencesSave}
           />

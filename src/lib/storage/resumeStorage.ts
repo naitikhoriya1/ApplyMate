@@ -125,8 +125,34 @@ export class ResumeStorageService {
       const store = tx.objectStore(RESUME_STORE_NAME);
       const req = fn(store);
 
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error("IndexedDB request failed."));
+      const closeDb = () => {
+        try {
+          (db as { close?: () => void }).close?.();
+        } catch {}
+      };
+
+      req.onsuccess = () => {
+        const res = req.result;
+        if (!("oncomplete" in tx) || tx.oncomplete === undefined) {
+          closeDb();
+          resolve(res);
+          return;
+        }
+        tx.oncomplete = () => {
+          closeDb();
+          resolve(res);
+        };
+      };
+      req.onerror = () => {
+        closeDb();
+        reject(req.error ?? new Error("IndexedDB request failed."));
+      };
+      if ("onabort" in tx) {
+        tx.onabort = () => {
+          closeDb();
+          reject(tx.error ?? new Error("IndexedDB transaction aborted."));
+        };
+      }
     });
   }
 
@@ -185,13 +211,21 @@ export class ResumeStorageService {
       throw new Error(validation.error ?? "Invalid PDF file.");
     }
 
-    const existing = await this.listResumes();
-    const shouldBeDefault = options.makeDefault ?? existing.length === 0;
     const buffer = await file.arrayBuffer();
+    const existing = await this.runTx<StoredResumeRecord[]>("readonly", (store) =>
+      store.getAll()
+    );
+    const shouldBeDefault = options.makeDefault ?? existing.length === 0;
     const now = new Date().toISOString();
 
-    if (shouldBeDefault && existing.length > 0) {
-      await this.clearDefaultFlags();
+    if (shouldBeDefault) {
+      for (const rec of existing) {
+        if (rec.isDefault) {
+          await this.runTx("readwrite", (store) =>
+            store.put({ ...rec, isDefault: false })
+          );
+        }
+      }
     }
 
     const record: StoredResumeRecord = {

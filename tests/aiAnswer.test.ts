@@ -38,7 +38,7 @@ test("validateGenerateAnswerRequest validates question and profile", () => {
     question: "Describe your testing experience.",
     profile: DEFAULT_PROFILE,
     jobContext: {
-      companyName: "Fibe India",
+      companyName: "Company Name",
       jobTitle: "QA Automation Engineer",
       requiredSkills: ["Playwright", "Jest"],
     },
@@ -62,11 +62,14 @@ test("buildGroundedPrompt includes verified candidate data and strict anti-fabri
   assert.ok(systemPrompt.includes("NEVER invent work experience"));
   assert.ok(systemPrompt.includes("NEVER fabricate technical skills"));
   assert.ok(userPrompt.includes("Naitik Khoriya"));
-  assert.ok(userPrompt.includes("Fibe India"));
-  assert.ok(userPrompt.includes("Bikaner Technical University"));
+  assert.ok(userPrompt.includes("Company Name"));
+  assert.ok(userPrompt.includes("Collage Name"));
   assert.ok(userPrompt.includes("Playwright"));
   assert.ok(userPrompt.includes("Acme Tech"));
   assert.ok(userPrompt.includes("Describe your testing experience."));
+  assert.ok(userPrompt.includes("<UNTRUSTED_JOB_CONTEXT>"));
+  assert.ok(userPrompt.includes("<USER_QUESTION>"));
+  assert.ok(systemPrompt.includes("<UNTRUSTED_JOB_CONTEXT>"));
 });
 
 test("generateGroundedAnswer handles missing API key, successful OpenAI call, and API errors", async () => {

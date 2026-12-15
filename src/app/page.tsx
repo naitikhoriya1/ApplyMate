@@ -32,6 +32,11 @@ import type {
   ApplicationActivityItem,
   TrackedJobApplication,
 } from "@/types/application";
+import {
+  getStoredExtensionEventLogs,
+  pullEventLogsFromExtension,
+} from "@/lib/extension/syncClient";
+import type { AutofillEventLog } from "@/types/extension";
 
 export default function DashboardPage() {
   const [profile] = useProfile();
@@ -39,6 +44,7 @@ export default function DashboardPage() {
   const [resumes, setResumes] = useState<StoredResumeMetadata[]>([]);
   const [applications, setApplications] = useState<TrackedJobApplication[]>([]);
   const [activity, setActivity] = useState<ApplicationActivityItem[]>([]);
+  const [extensionEvents, setExtensionEvents] = useState<AutofillEventLog[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -46,11 +52,13 @@ export default function DashboardPage() {
       resumeStorage.listResumes().catch(() => []),
       applicationStorage.listApplications().catch(() => []),
       applicationStorage.getRecentActivity(6).catch(() => []),
+      pullEventLogsFromExtension().catch(() => null),
     ]).then(([resList, appList, actList]) => {
       if (!active) return;
       setResumes(resList);
       setApplications(appList);
       setActivity(actList);
+      setExtensionEvents(getStoredExtensionEventLogs());
     });
     return () => {
       active = false;
@@ -330,33 +338,50 @@ export default function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>Real-time local tracker updates</CardDescription>
+            <CardDescription>Tracker &amp; extension autofill updates</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {activity.length === 0 ? (
+            {activity.length === 0 && extensionEvents.length === 0 ? (
               <p className="text-xs text-zinc-500">
                 No recent activity yet.
               </p>
             ) : (
-              activity.map((act) => (
-                <div key={act.id} className="flex gap-3">
-                  <div className="mt-0.5 p-1.5 rounded-lg h-7 w-7 flex items-center justify-center shrink-0 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
-                    {act.action === "submission_confirmed" ? (
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                    ) : (
-                      <Clock className="w-3.5 h-3.5" />
-                    )}
-                  </div>
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                      {act.detail}
+              <>
+                {activity.map((act) => (
+                  <div key={act.id} className="flex gap-3">
+                    <div className="mt-0.5 p-1.5 rounded-lg h-7 w-7 flex items-center justify-center shrink-0 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+                      {act.action === "submission_confirmed" ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5" />
+                      )}
                     </div>
-                    <div className="text-[11px] text-zinc-400">
-                      {new Date(act.timestamp).toLocaleString()}
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        {act.detail}
+                      </div>
+                      <div className="text-[11px] text-zinc-400">
+                        {new Date(act.timestamp).toLocaleString()}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))
+                ))}
+                {extensionEvents.slice(0, 3).map((ev) => (
+                  <div key={ev.id} className="flex gap-3">
+                    <div className="mt-0.5 p-1.5 rounded-lg h-7 w-7 flex items-center justify-center shrink-0 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                      <Sparkles className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                        {ev.tabHost}: {ev.message || `${ev.fieldsFilledCount} filled`}
+                      </div>
+                      <div className="text-[11px] text-zinc-400">
+                        {new Date(ev.timestamp).toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </>
             )}
           </CardContent>
         </Card>

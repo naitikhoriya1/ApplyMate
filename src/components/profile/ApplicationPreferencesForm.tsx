@@ -18,28 +18,44 @@ import { validatePreferences, isValid } from "@/lib/validation/profileValidation
 interface ApplicationPreferencesFormProps {
   preferences: ApplicationPreferences;
   onSave: (preferences: ApplicationPreferences) => void;
+  defaultEditing?: boolean;
+  saveLabel?: string;
+  onDraftChange?: (preferences: ApplicationPreferences) => void;
 }
 
 export function ApplicationPreferencesForm({
   preferences,
   onSave,
+  defaultEditing = false,
+  saveLabel = "Save changes",
+  onDraftChange,
 }: ApplicationPreferencesFormProps) {
   const [pref, setPref] = useState<ApplicationPreferences>(preferences);
   const [errors, setErrors] = useState<ValidationErrors<ApplicationPreferences>>({});
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(defaultEditing);
+
+  function updatePref(next: ApplicationPreferences) {
+    setPref(next);
+    onDraftChange?.(next);
+  }
 
   function handleSave() {
     const errs = validatePreferences(pref);
     setErrors(errs);
     if (!isValid(errs)) return;
     onSave(pref);
-    setEditing(false);
+    if (!defaultEditing) {
+      setEditing(false);
+    }
   }
 
   function handleCancel() {
     setPref(preferences);
     setErrors({});
-    setEditing(false);
+    onDraftChange?.(preferences);
+    if (!defaultEditing) {
+      setEditing(false);
+    }
   }
 
   return (
@@ -52,11 +68,13 @@ export function ApplicationPreferencesForm({
           action={
             editing ? (
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={handleCancel}>
-                  Cancel
-                </Button>
+                {!defaultEditing && (
+                  <Button size="sm" variant="outline" onClick={handleCancel}>
+                    Cancel
+                  </Button>
+                )}
                 <Button size="sm" onClick={handleSave}>
-                  Save changes
+                  {saveLabel}
                 </Button>
               </div>
             ) : (
@@ -76,7 +94,7 @@ export function ApplicationPreferencesForm({
           >
             <Input
               value={pref.workAuthorization}
-              onChange={(e) => setPref({ ...pref, workAuthorization: e.target.value })}
+              onChange={(e) => updatePref({ ...pref, workAuthorization: e.target.value })}
               disabled={!editing}
               error={!!errors.workAuthorization}
               placeholder="Authorized to work in India"
@@ -92,7 +110,7 @@ export function ApplicationPreferencesForm({
           >
             <Input
               value={pref.noticePeriod}
-              onChange={(e) => setPref({ ...pref, noticePeriod: e.target.value })}
+              onChange={(e) => updatePref({ ...pref, noticePeriod: e.target.value })}
               disabled={!editing}
               error={!!errors.noticePeriod}
               placeholder="Available immediately / 2 weeks"
@@ -103,7 +121,7 @@ export function ApplicationPreferencesForm({
           <FormField label="Desired Salary Expectation" hint="Expected compensation or range">
             <Input
               value={pref.desiredSalary}
-              onChange={(e) => setPref({ ...pref, desiredSalary: e.target.value })}
+              onChange={(e) => updatePref({ ...pref, desiredSalary: e.target.value })}
               disabled={!editing}
               placeholder="Competitive / Market standard"
               icon={<DollarSign size={15} />}
@@ -113,9 +131,43 @@ export function ApplicationPreferencesForm({
           <FormField label="Preferred Currency" hint="e.g. INR, USD, EUR">
             <Input
               value={pref.currency}
-              onChange={(e) => setPref({ ...pref, currency: e.target.value })}
+              onChange={(e) => updatePref({ ...pref, currency: e.target.value })}
               disabled={!editing}
               placeholder="INR"
+            />
+          </FormField>
+
+          <FormField label="Preferred Locations" hint="Comma-separated cities or regions">
+            <Input
+              value={(pref.preferredLocations ?? []).join(", ")}
+              onChange={(e) =>
+                updatePref({
+                  ...pref,
+                  preferredLocations: e.target.value
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
+              disabled={!editing}
+              placeholder="Delhi, Bengaluru, Remote"
+            />
+          </FormField>
+
+          <FormField label="Target Job Titles" hint="Comma-separated roles of interest">
+            <Input
+              value={(pref.jobTitles ?? []).join(", ")}
+              onChange={(e) =>
+                updatePref({
+                  ...pref,
+                  jobTitles: e.target.value
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
+              disabled={!editing}
+              placeholder="QA Automation Engineer, SDET"
             />
           </FormField>
         </div>
@@ -126,7 +178,7 @@ export function ApplicationPreferencesForm({
             <input
               type="checkbox"
               checked={pref.openToRemote}
-              onChange={(e) => setPref({ ...pref, openToRemote: e.target.checked })}
+              onChange={(e) => updatePref({ ...pref, openToRemote: e.target.checked })}
               disabled={!editing}
               className="rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
             />
@@ -142,7 +194,7 @@ export function ApplicationPreferencesForm({
             <input
               type="checkbox"
               checked={pref.willingToRelocate}
-              onChange={(e) => setPref({ ...pref, willingToRelocate: e.target.checked })}
+              onChange={(e) => updatePref({ ...pref, willingToRelocate: e.target.checked })}
               disabled={!editing}
               className="rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
             />
@@ -158,7 +210,7 @@ export function ApplicationPreferencesForm({
             <input
               type="checkbox"
               checked={pref.requiresSponsorship}
-              onChange={(e) => setPref({ ...pref, requiresSponsorship: e.target.checked })}
+              onChange={(e) => updatePref({ ...pref, requiresSponsorship: e.target.checked })}
               disabled={!editing}
               className="rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
             />

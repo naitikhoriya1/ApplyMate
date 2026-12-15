@@ -267,14 +267,16 @@ export function parseResumeTextToProfile(text: string): CandidateProfile {
   const degreeRegex = /\b(B\.?Tech|M\.?Tech|B\.?E\.?|B\.?Sc|M\.?Sc|BCA|MCA|MBA|B\.?A\.?|Ph\.?D|Bachelor|Master)\b/i;
 
   for (let i = 0; i < eduLines.length; i++) {
-    const line = eduLines[i];
+    const line = eduLines[i].slice(0, 240);
     const degMatch = line.match(degreeRegex);
     if (!degMatch) continue;
-    const context = `${line} ${eduLines[i + 1] ?? ""}`;
+    const context = `${line} ${(eduLines[i + 1] ?? "").slice(0, 240)}`;
     const yearMatch = context.match(/\b(20\d{2}|19\d{2})\b/g);
-    const instMatch = context.match(
-      /\b([A-Z][A-Za-z\s&.-]*(?:University|Institute|College|School|Academy)[A-Za-z\s&.-]*)/
-    );
+    const instMatch =
+      context.match(
+        /\b([A-Z][A-Za-z0-9 &.-]{0,60}?(?:University|Institute|College|School|Academy)(?:[A-Za-z0-9 &.-]{0,40}))/
+      ) ??
+      context.match(/\b(?:at|from)\s+([A-Z][A-Za-z0-9 &.-]{2,60}?)(?=\s*\(|\s*,|\s+\d{4}|$)/);
     const fieldMatch = context.match(/\bin\s+([A-Za-z\s&]+?)(?:\s+at|\s+from|\s*\d|,|$)/i);
 
     eduEntries.push({

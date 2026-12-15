@@ -16,30 +16,38 @@ import {
 
 interface ApplicationFormModalProps {
   initial?: TrackedJobApplication | null;
+  prefill?: Partial<NewApplicationInput> | null;
   onSave: (data: NewApplicationInput) => Promise<void>;
   onClose: () => void;
 }
 
 export function ApplicationFormModal({
   initial,
+  prefill,
   onSave,
   onClose,
 }: ApplicationFormModalProps) {
-  const [companyName, setCompanyName] = useState(initial?.companyName ?? "");
-  const [jobTitle, setJobTitle] = useState(initial?.jobTitle ?? "");
+  const [companyName, setCompanyName] = useState(
+    initial?.companyName ?? prefill?.companyName ?? ""
+  );
+  const [jobTitle, setJobTitle] = useState(
+    initial?.jobTitle ?? prefill?.jobTitle ?? ""
+  );
   const [applicationUrl, setApplicationUrl] = useState(
-    initial?.applicationUrl ?? ""
+    initial?.applicationUrl ?? prefill?.applicationUrl ?? ""
   );
   const [applicationDate, setApplicationDate] = useState(
-    initial?.applicationDate ?? ""
+    initial?.applicationDate ?? prefill?.applicationDate ?? ""
   );
-  const [resumeUsed, setResumeUsed] = useState(initial?.resumeUsed ?? "");
+  const [resumeUsed, setResumeUsed] = useState(
+    initial?.resumeUsed ?? prefill?.resumeUsed ?? ""
+  );
   const [status, setStatus] = useState<ApplicationStatus>(
-    initial?.status ?? "Interested"
+    initial?.status ?? prefill?.status ?? "Interested"
   );
-  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? prefill?.notes ?? "");
   const [submittedConfirmed, setSubmittedConfirmed] = useState(
-    initial?.submittedConfirmed ?? false
+    initial?.submittedConfirmed ?? prefill?.submittedConfirmed ?? false
   );
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -116,7 +124,7 @@ export function ApplicationFormModal({
                   required
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="e.g. Fibe India"
+                  placeholder="e.g. Company Name"
                   className="w-full px-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
                 />
               </div>

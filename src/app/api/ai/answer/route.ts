@@ -3,7 +3,13 @@ import {
   generateGroundedAnswer,
   validateGenerateAnswerRequest,
 } from "@/lib/ai/answerGenerator";
-import { getCorsHeaders, isTrustedOrigin } from "@/lib/security/cors";
+import { getCorsHeaders } from "@/lib/security/cors";
+import {
+  guardApiRequest,
+  handleCorsPreflight,
+  isRequestOriginAllowed,
+  checkOptionalBearerAuth,
+} from "@/lib/security/apiGuard";
 
 function sanitizeErrorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : "";
@@ -17,29 +23,33 @@ function sanitizeErrorMessage(err: unknown): string {
 }
 
 export async function OPTIONS(req: Request) {
-  const origin = req.headers.get("origin");
-  if (origin && !isTrustedOrigin(origin)) {
-    return new NextResponse(null, { status: 403 });
-  }
-  return new NextResponse(null, { status: 204, headers: getCorsHeaders(req) });
+  return handleCorsPreflight(req);
 }
 
 export async function GET(req: Request) {
-  const origin = req.headers.get("origin");
-  if (origin && !isTrustedOrigin(origin)) {
+  if (!isRequestOriginAllowed(req)) {
     return NextResponse.json({ error: "Untrusted origin." }, { status: 403 });
   }
+  const corsHeaders = getCorsHeaders(req);
+  if (!checkOptionalBearerAuth(req)) {
+    return NextResponse.json(
+      { error: "Unauthorized API request." },
+      { status: 401, headers: corsHeaders }
+    );
+  }
   const aiEnabled = Boolean(process.env.OPENAI_API_KEY?.trim());
-  return NextResponse.json({ aiEnabled }, { headers: getCorsHeaders(req) });
+  return NextResponse.json({ aiEnabled }, { headers: corsHeaders });
 }
 
 export async function POST(req: Request) {
-  const origin = req.headers.get("origin");
-  if (origin && !isTrustedOrigin(origin)) {
-    return NextResponse.json({ error: "Untrusted origin." }, { status: 403 });
-  }
+  const guard = await guardApiRequest(req, {
+    rateLimitKey: "ai-answer",
+    maxRequestsPerMinute: 20,
+    maxBodyBytes: 65_536,
+  });
+  if (!guard.ok) return guard.response;
 
-  const corsHeaders = getCorsHeaders(req);
+  const { body, corsHeaders } = guard;
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(
@@ -49,16 +59,6 @@ export async function POST(req: Request) {
         aiEnabled: false,
       },
       { status: 503, headers: corsHeaders }
-    );
-  }
-
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400, headers: corsHeaders }
     );
   }
 

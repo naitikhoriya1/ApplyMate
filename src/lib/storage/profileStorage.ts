@@ -12,6 +12,7 @@
 import { useSyncExternalStore } from "react";
 import type { CandidateProfile } from "@/types/profile";
 import { EMPTY_PROFILE } from "../profile/defaultProfile.ts";
+import { computeProfileCompletion } from "../profile/completion.ts";
 import {
   ProfileStorageService,
   defaultStorageService,
@@ -72,6 +73,36 @@ export function useSetupCompleted(): [boolean, (completed: boolean) => void] {
   return [completed, setSetupCompleted];
 }
 
+function syncProfileToExtensionAsync(
+  profile: CandidateProfile,
+  skipAudit = false
+): void {
+  if (typeof window === "undefined") return;
+  void import("../extension/syncClient")
+    .then(({ pushProfileToExtension }) =>
+      pushProfileToExtension(profile, { skipAudit })
+    )
+    .catch(() => {});
+}
+
+let hydratedFromService = false;
+function hydrateFromAdapterOnce(): void {
+  if (hydratedFromService || typeof window === "undefined") return;
+  hydratedFromService = true;
+  if (defaultStorageService.storageType === "extension") {
+    void Promise.all([
+      defaultStorageService.getProfile(),
+      defaultStorageService.isSetupCompleted(),
+    ])
+      .then(([profile, completed]) => {
+        cachedProfile = profile;
+        cachedSetupCompleted = completed;
+        notify();
+      })
+      .catch(() => {});
+  }
+}
+
 function notify() {
   for (const listener of listeners) {
     listener();
@@ -106,8 +137,8 @@ export function saveProfile(profile: CandidateProfile): void {
       // ignore quota / private mode
     }
   }
-  // Also push to the default service asynchronously
-  defaultStorageService.saveProfile(updated).catch(() => {});
+  defaultStorageService.saveProfile(updated, { preserveUpdatedAt: true }).catch(() => {});
+  syncProfileToExtensionAsync(updated);
   notify();
 }
 
@@ -126,13 +157,15 @@ export function resetProfile(): CandidateProfile {
     }
   }
   defaultStorageService.resetProfile().catch(() => {});
+  syncProfileToExtensionAsync(fresh, true);
   notify();
   return fresh;
 }
 
 /** Delete stored profile entirely and mark setup incomplete. */
 export function deleteProfile(): void {
-  cachedProfile = structuredClone(EMPTY_PROFILE);
+  const empty = structuredClone(EMPTY_PROFILE);
+  cachedProfile = empty;
   cachedSetupCompleted = false;
   if (typeof window !== "undefined") {
     try {
@@ -143,11 +176,13 @@ export function deleteProfile(): void {
     }
   }
   defaultStorageService.deleteProfile().catch(() => {});
+  syncProfileToExtensionAsync(empty, true);
   notify();
 }
 
 export function subscribeProfile(callback: () => void): () => void {
   listeners.add(callback);
+  hydrateFromAdapterOnce();
   const handleStorage = (e: StorageEvent) => {
     if (e.key === PROFILE_STORAGE_KEY) {
       cachedProfile = loadProfile();
@@ -196,23 +231,4 @@ export function useProfile(): [CandidateProfile, (next: CandidateProfile) => voi
 }
 
 /** Compute profile completion percentage (0-100). */
-export function computeCompletion(p: CandidateProfile): number {
-  const checks: boolean[] = [
-    !!p.personal?.firstName,
-    !!p.personal?.lastName,
-    !!p.personal?.email,
-    !!p.personal?.phone,
-    !!p.personal?.location,
-    !!p.personal?.professionalTitle,
-    !!p.personal?.bio,
-    !!p.social?.linkedin,
-    !!p.social?.github,
-    Array.isArray(p.experience) && p.experience.length > 0,
-    Array.isArray(p.education) && p.education.length > 0,
-    Array.isArray(p.skills) && p.skills.length >= 5,
-    !!p.preferences?.workAuthorization,
-    !!p.preferences?.noticePeriod,
-  ];
-  const done = checks.filter(Boolean).length;
-  return Math.round((done / checks.length) * 100);
-}
+export const computeCompletion = computeProfileCompletion;

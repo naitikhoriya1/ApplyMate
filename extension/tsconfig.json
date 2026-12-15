@@ -15,5 +15,5 @@
       "@/*": ["src/*"]
     }
   },
-  "include": ["src/**/*.ts", "autofill/**/*.ts"]
+  "include": ["src/**/*.ts", "autofill/**/*.ts", "analyzer/**/*.ts"]
 }

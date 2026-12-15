@@ -29,7 +29,7 @@ class SimElement {
   private _value: string;
   options: Array<{ text: string; value: string; disabled?: boolean }>;
   selectedIndex: number;
-  style: { outline: string; boxShadow: string; transition: string };
+  style: { outline: string; boxShadow: string; transition: string; display?: string };
   events: string[] = [];
   clicked = false;
   private attrs: Record<string, string>;
@@ -41,6 +41,7 @@ class SimElement {
     name?: string;
     placeholder?: string;
     ariaLabel?: string;
+    ariaHidden?: string;
     autocomplete?: string;
     value?: string;
     options?: Array<{ text: string; value: string; disabled?: boolean }>;
@@ -62,6 +63,7 @@ class SimElement {
     if (opts.name) this.attrs["name"] = opts.name;
     if (opts.placeholder) this.attrs["placeholder"] = opts.placeholder;
     if (opts.ariaLabel) this.attrs["aria-label"] = opts.ariaLabel;
+    if (opts.ariaHidden) this.attrs["aria-hidden"] = opts.ariaHidden;
     if (opts.autocomplete) this.attrs["autocomplete"] = opts.autocomplete;
   }
 
@@ -354,4 +356,27 @@ test("Integration: runAutofill retrieves saved profile from browser.storage.loca
   } finally {
     (globalThis as { browser?: unknown }).browser = originalBrowser;
   }
+});
+
+test("Integration: skips hidden and aria-hidden honeypot inputs during autofill", () => {
+  const visibleEmail = new SimElement({ type: "email", placeholder: "Email" });
+  const hiddenEmail = new SimElement({
+    type: "email",
+    placeholder: "Email",
+    ariaHidden: "true",
+  });
+  const displayNoneName = new SimElement({ placeholder: "Full Name" });
+  displayNoneName.style.display = "none";
+
+  const mockDoc = {
+    querySelectorAll() {
+      return [visibleEmail, hiddenEmail, displayNoneName];
+    },
+  } as unknown as Document;
+
+  const result = executeAutofill(DEFAULT_PROFILE, { root: mockDoc, force: true });
+  assert.strictEqual(visibleEmail.value, DEFAULT_PROFILE.personal.email);
+  assert.strictEqual(hiddenEmail.value, "");
+  assert.strictEqual(displayNoneName.value, "");
+  assert.strictEqual(result.summary.filledFields, 1);
 });

@@ -101,7 +101,7 @@ export function EducationManager({ education, onChange }: EducationManagerProps)
                     value={draft.institution}
                     onChange={(e) => setDraft({ ...draft, institution: e.target.value })}
                     error={!!errors.institution}
-                    placeholder="Bikaner Technical University"
+                    placeholder="University / College Name"
                   />
                 </FormField>
                 <FormField label="Degree" error={errors.degree} required>

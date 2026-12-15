@@ -10,6 +10,13 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
+  "externally_connectable": {
+    "matches": [
+      "http://localhost:3000/*",
+      "http://127.0.0.1:3000/*",
+      "https://applymate.app/*"
+    ]
+  },
   "action": {
     "default_title": "ApplyMate",
     "default_popup": "popup.html",
@@ -33,6 +40,17 @@
         "content.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*",
+        "https://applymate.app/*"
+      ],
+      "js": [
+        "dashboardBridge.js"
+      ],
+      "run_at": "document_start"
     }
   ],
   "icons": {

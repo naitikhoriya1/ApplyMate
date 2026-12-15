@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateEmail, truncate, formatMonthYear, cn } from "../src/utils/index.ts";
+import {
+  validateEmail,
+  truncate,
+  formatMonthYear,
+  cn,
+  toSafeHttpUrl,
+  isValidHttpUrl,
+} from "../src/utils/index.ts";
 
 test("validateEmail accepts valid email formats", () => {
   assert.strictEqual(validateEmail("user@example.com"), true);
@@ -20,7 +27,18 @@ test("truncate shortens strings exceeding maxLength", () => {
 
 test("formatMonthYear formats dates correctly", () => {
   assert.strictEqual(formatMonthYear("2024-05-15"), "May 2024");
+  assert.strictEqual(formatMonthYear("2026-01"), "Jan 2026");
   assert.strictEqual(formatMonthYear(undefined), "Present");
+});
+
+test("toSafeHttpUrl and isValidHttpUrl allow http(s) and block dangerous protocols", () => {
+  assert.strictEqual(toSafeHttpUrl("https://applymate.app/jobs?id=1"), "https://applymate.app/jobs?id=1");
+  assert.strictEqual(toSafeHttpUrl("http://localhost:3000"), "http://localhost:3000/");
+  assert.strictEqual(toSafeHttpUrl("javascript:alert(1)"), null);
+  assert.strictEqual(toSafeHttpUrl("data:text/html,<script>"), null);
+  assert.strictEqual(toSafeHttpUrl("https://bad url.com"), null);
+  assert.strictEqual(isValidHttpUrl("https://github.com/user"), true);
+  assert.strictEqual(isValidHttpUrl("javascript:void(0)"), false);
 });
 
 test("cn merges class names properly", () => {

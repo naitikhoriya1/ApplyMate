@@ -90,13 +90,23 @@ export class ProfileStorageService {
 
   /**
    * Validates and persists full candidate profile.
+   * When `strict: true`, throws if validation fails without overwriting storage.
    */
-  async saveProfile(profile: CandidateProfile): Promise<ValidationResult> {
+  async saveProfile(
+    profile: CandidateProfile,
+    options: { strict?: boolean; preserveUpdatedAt?: boolean } = {}
+  ): Promise<ValidationResult> {
     const validation = validateCandidateProfile(profile);
+    if (options.strict && !validation.valid) {
+      return validation;
+    }
 
     const updated: CandidateProfile = {
       ...profile,
-      updatedAt: new Date().toISOString(),
+      updatedAt:
+        options.preserveUpdatedAt && profile.updatedAt
+          ? profile.updatedAt
+          : new Date().toISOString(),
     };
 
     await this.adapter.set(PROFILE_STORAGE_KEY, updated);
@@ -242,11 +252,12 @@ export class ProfileStorageService {
 
   /**
    * Resets candidate profile to the empty baseline and marks setup incomplete.
+   * Removes stored keys instead of re-writing empty data to prevent async races.
    */
   async resetProfile(): Promise<CandidateProfile> {
     const fresh = structuredClone(EMPTY_PROFILE);
     fresh.updatedAt = new Date().toISOString();
-    await this.adapter.set(PROFILE_STORAGE_KEY, fresh);
+    await this.adapter.remove(PROFILE_STORAGE_KEY);
     await this.adapter.remove(SETUP_COMPLETED_KEY);
     this.cache = fresh;
     this.notify(fresh);
@@ -287,25 +298,44 @@ export class ProfileStorageService {
   async importProfileJson(
     jsonStr: string
   ): Promise<{ success: boolean; errors?: string[]; profile?: CandidateProfile }> {
+    let parsed: unknown;
     try {
-      const parsed = JSON.parse(jsonStr);
-      const sanitized = sanitizeProfileData(parsed);
-      const validation = validateCandidateProfile(sanitized.profile);
-      if (!validation.valid) {
-        const errorMsgs: string[] = [];
-        if (validation.errors.personal) {
-          errorMsgs.push(...Object.values(validation.errors.personal).filter((x): x is string => !!x));
-        }
-        if (validation.errors.general) {
-          errorMsgs.push(...validation.errors.general);
-        }
-        return { success: false, errors: errorMsgs };
-      }
-      await this.saveProfile(sanitized.profile);
-      return { success: true, profile: sanitized.profile };
+      parsed = JSON.parse(jsonStr);
     } catch {
       return { success: false, errors: ["Invalid JSON format."] };
     }
+
+    const sanitized = sanitizeProfileData(parsed);
+    const validation = validateCandidateProfile(sanitized.profile);
+    if (!validation.valid) {
+      const errorMsgs: string[] = [];
+      const pushMap = (errObj?: Record<string, string | undefined>) => {
+        if (!errObj) return;
+        for (const msg of Object.values(errObj)) {
+          if (msg) errorMsgs.push(msg);
+        }
+      };
+      pushMap(validation.errors.personal as Record<string, string | undefined> | undefined);
+      pushMap(validation.errors.social as Record<string, string | undefined> | undefined);
+      pushMap(validation.errors.preferences as Record<string, string | undefined> | undefined);
+      if (validation.errors.experience) {
+        for (const row of Object.values(validation.errors.experience)) {
+          pushMap(row as Record<string, string | undefined>);
+        }
+      }
+      if (validation.errors.education) {
+        for (const row of Object.values(validation.errors.education)) {
+          pushMap(row as Record<string, string | undefined>);
+        }
+      }
+      if (validation.errors.general) {
+        errorMsgs.push(...validation.errors.general);
+      }
+      return { success: false, errors: errorMsgs };
+    }
+
+    await this.saveProfile(sanitized.profile);
+    return { success: true, profile: sanitized.profile };
   }
 }
 

@@ -28,6 +28,12 @@ import {
   type NewApplicationInput,
 } from "@/lib/storage/applicationStorage";
 import { ApplicationFormModal } from "@/components/applications/ApplicationFormModal";
+import { toSafeHttpUrl } from "@/utils";
+import {
+  getStoredExtensionEventLogs,
+  pullEventLogsFromExtension,
+} from "@/lib/extension/syncClient";
+import type { AutofillEventLog } from "@/types/extension";
 
 const STATUS_BADGE_VARIANT: Record<
   ApplicationStatus,
@@ -53,6 +59,10 @@ export default function ApplicationsPage() {
   const [editingApp, setEditingApp] = useState<TrackedJobApplication | null>(
     null
   );
+  const [prefillApp, setPrefillApp] = useState<Partial<NewApplicationInput> | null>(
+    null
+  );
+  const [extensionEvents, setExtensionEvents] = useState<AutofillEventLog[]>([]);
 
   const refreshData = async () => {
     const [apps, acts] = await Promise.all([
@@ -61,6 +71,7 @@ export default function ApplicationsPage() {
     ]);
     setApplications(apps);
     setActivity(acts);
+    setExtensionEvents(getStoredExtensionEventLogs());
   };
 
   useEffect(() => {
@@ -68,11 +79,13 @@ export default function ApplicationsPage() {
     Promise.all([
       applicationStorage.listApplications(),
       applicationStorage.getRecentActivity(),
+      pullEventLogsFromExtension().catch(() => null),
     ])
       .then(([apps, acts]) => {
         if (!active) return;
         setApplications(apps);
         setActivity(acts);
+        setExtensionEvents(getStoredExtensionEventLogs());
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -120,6 +133,7 @@ export default function ApplicationsPage() {
         <Button
           onClick={() => {
             setEditingApp(null);
+            setPrefillApp(null);
             setIsModalOpen(true);
           }}
           className="gap-2"
@@ -269,11 +283,11 @@ export default function ApplicationsPage() {
                               {app.resumeUsed}
                             </span>
                           )}
-                          {app.applicationUrl && (
+                          {toSafeHttpUrl(app.applicationUrl) && (
                             <a
-                              href={app.applicationUrl}
+                              href={toSafeHttpUrl(app.applicationUrl)!}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-blue-600 hover:underline"
                             >
                               <ExternalLink className="w-3 h-3" />
@@ -305,6 +319,7 @@ export default function ApplicationsPage() {
                           variant="outline"
                           onClick={() => {
                             setEditingApp(app);
+                            setPrefillApp(null);
                             setIsModalOpen(true);
                           }}
                           title="Edit application"
@@ -329,8 +344,8 @@ export default function ApplicationsPage() {
           </Card>
         </div>
 
-        {/* Recent Activity */}
-        <div>
+        {/* Recent Activity & Extension Autofill Logs */}
+        <div className="space-y-6">
           <Card>
             <CardContent className="p-5 space-y-4">
               <div className="flex items-center gap-2">
@@ -363,16 +378,78 @@ export default function ApplicationsPage() {
               )}
             </CardContent>
           </Card>
+
+          <Card>
+            <CardContent className="p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  Extension Autofill Events
+                </h2>
+                <Badge variant="outline" className="text-[10px]">
+                  {extensionEvents.length}
+                </Badge>
+              </div>
+
+              {extensionEvents.length === 0 ? (
+                <p className="text-xs text-zinc-500">
+                  No autofill events synced yet. Use the extension popup or Pull Logs in Settings.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {extensionEvents.slice(0, 6).map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="text-xs border-l-2 border-blue-200 dark:border-blue-800 pl-3 py-0.5 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                          {ev.tabHost}
+                        </span>
+                        {ev.eventType === "autofill" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingApp(null);
+                              setPrefillApp({
+                                companyName: ev.tabHost.replace(/^www\./, ""),
+                                applicationUrl: ev.tabUrl ?? "",
+                                applicationDate: ev.timestamp.slice(0, 10),
+                                status: "Preparing",
+                                notes: ev.message,
+                                submittedConfirmed: false,
+                              });
+                              setIsModalOpen(true);
+                            }}
+                            className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+                          >
+                            + Track
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-zinc-600 dark:text-zinc-400">
+                        {ev.message || `${ev.eventType}: ${ev.fieldsFilledCount}/${ev.detectedFieldsCount} fields`}
+                      </p>
+                      <p className="text-[11px] text-zinc-400">
+                        {new Date(ev.timestamp).toLocaleString()}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
 
       {isModalOpen && (
         <ApplicationFormModal
           initial={editingApp}
+          prefill={prefillApp}
           onSave={handleSave}
           onClose={() => {
             setIsModalOpen(false);
             setEditingApp(null);
+            setPrefillApp(null);
           }}
         />
       )}

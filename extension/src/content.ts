@@ -20,6 +20,8 @@ import type {
   AnyMessage,
   FormDetectionResult,
   GetProfileResMessage,
+  GetSettingsResMessage,
+  ExtensionSettings,
   AutofillResMessage,
   AutofillExecutionResult,
   UndoAutofillResMessage,
@@ -31,6 +33,9 @@ import type {
   InsertAnswerResMessage,
 } from "./types";
 import { analyzeJobPage, analyzeSelectedText } from "../analyzer/jobAnalyzer";
+import { getDashboardPageUrl } from "./dashboardUrl";
+import { classifyAllFields } from "../autofill/fieldClassifier";
+import { DEFAULT_EXTENSION_SETTINGS, EXTERNAL_SETTINGS_KEY, normalizeExtensionSettings } from "./externalBridge";
 import {
   setNativeValue,
   dispatchInputEvents,
@@ -54,7 +59,19 @@ const SESSION_HIDE_KEY = "applymate_btn_hidden";
 let shadowRoot: ShadowRoot | null = null;
 let isCardOpen = false;
 let isButtonHidden = false;
+let globalOutsideClickBound = false;
+let awaitingConfirmFill = false;
+let extensionSettings: ExtensionSettings = { ...DEFAULT_EXTENSION_SETTINGS };
 let currentFormDetection: FormDetectionResult = detectApplicationForm();
+
+async function refreshExtensionSettings(): Promise<void> {
+  try {
+    const res = (await ext.runtime.sendMessage({ type: "GET_SETTINGS" })) as GetSettingsResMessage;
+    if (res?.type === "GET_SETTINGS_RES" && res.payload) {
+      extensionSettings = normalizeExtensionSettings(res.payload);
+    }
+  } catch {}
+}
 
 /**
  * Returns latest page info snapshot
@@ -73,8 +90,8 @@ function getPageSnapshot(): PageInfoPayload {
 /**
  * Reports page details to background service worker
  */
-function reportToBackground(): void {
-  const info = getPageSnapshot();
+function reportToBackground(snapshot?: PageInfoPayload): void {
+  const info = snapshot ?? getPageSnapshot();
   console.log(
     `[ApplyMate] Page detected: "${info.title}" (${info.host}) — Form detected: ${info.formDetection.detected} (${info.formDetection.platform})`
   );
@@ -535,10 +552,10 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function renderUI(): void {
+function renderUI(snapshot?: PageInfoPayload): void {
   if (!shadowRoot) return;
 
-  const info = getPageSnapshot();
+  const info = snapshot ?? getPageSnapshot();
   const form = info.formDetection;
   const safeTitle = escapeHtml(info.title);
   const safeUrl = escapeHtml(info.url);
@@ -650,7 +667,7 @@ function renderUI(): void {
             </svg>
             <span id="btn-autofill-text">Autofill Form</span>
           </button>
-          <a href="http://localhost:3000/profile" target="_blank" rel="noreferrer" class="btn-dashboard" title="Open ApplyMate Candidate Profile">
+          <a href="${escapeHtml(getDashboardPageUrl("/profile"))}" target="_blank" rel="noreferrer" class="btn-dashboard" title="Open ApplyMate Candidate Profile">
             <span>Profile</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
@@ -747,6 +764,28 @@ async function triggerAutofill(): Promise<AutofillExecutionResult> {
   const profileToUse: CandidateProfile = profile ?? DEFAULT_PROFILE;
   const result = executeAutofill(profileToUse);
   displayAutofillFeedback(result);
+
+  if (!result.duplicatePrevented) {
+    try {
+      ext.runtime
+        .sendMessage({
+          type: "EVENT_LOG",
+          payload: {
+            id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            eventType: "autofill",
+            tabHost: location.hostname,
+            tabUrl: location.href,
+            timestamp: new Date().toISOString(),
+            fieldsFilledCount: result.filledCount,
+            detectedFieldsCount: result.totalFieldsFound,
+            success: result.success,
+            message: result.message,
+          },
+        })
+        .catch(() => {});
+    } catch {}
+  }
+
   return result;
 }
 
@@ -777,6 +816,24 @@ function attachEventHandlers(): void {
   btnAutofill?.addEventListener("click", async (e) => {
     e.stopPropagation();
     const btnText = shadowRoot?.getElementById("btn-autofill-text");
+    if (extensionSettings.confirmBeforeFill && !awaitingConfirmFill) {
+      const detected = classifyAllFields(document);
+      awaitingConfirmFill = true;
+      if (btnText) {
+        btnText.textContent =
+          detected.length > 0
+            ? `Confirm Fill (${detected.length})`
+            : "Confirm Fill";
+      }
+      const feedbackEl = shadowRoot?.getElementById("autofill-feedback");
+      if (feedbackEl) {
+        feedbackEl.className = "autofill-feedback empty";
+        feedbackEl.innerHTML = `<div class="autofill-summary-header"><span>Preview ready: ${detected.length} field(s) matched. Click Confirm Fill to populate.</span></div>`;
+      }
+      return;
+    }
+
+    awaitingConfirmFill = false;
     if (btnText) btnText.textContent = "Autofilling…";
     await triggerAutofill();
   });
@@ -806,26 +863,35 @@ function attachEventHandlers(): void {
     renderUI();
   });
 
-  // Close card when clicking outside inside window
-  window.addEventListener(
-    "click",
-    (e) => {
-      if (!isCardOpen) return;
-      const path = e.composedPath();
-      const host = document.getElementById(HOST_ID);
-      if (host && !path.includes(host)) {
-        isCardOpen = false;
-        card?.classList.remove("open");
-      }
-    },
-    { capture: true }
-  );
+  // Close card when clicking outside inside window (bind once globally)
+  if (!globalOutsideClickBound) {
+    globalOutsideClickBound = true;
+    window.addEventListener(
+      "click",
+      (e) => {
+        if (!isCardOpen || !shadowRoot) return;
+        const path = e.composedPath();
+        const host = document.getElementById(HOST_ID);
+        if (host && !path.includes(host)) {
+          isCardOpen = false;
+          shadowRoot.getElementById("applymate-card")?.classList.remove("open");
+        }
+      },
+      { capture: true }
+    );
+  }
 }
 
 /**
  * Injects or updates the ApplyMate isolated host in the page DOM
  */
-function initApplyMate(): void {
+function initApplyMate(snapshot?: PageInfoPayload): void {
+  if (!extensionSettings.showFloatingButton) {
+    document.getElementById(HOST_ID)?.remove();
+    shadowRoot = null;
+    return;
+  }
+
   // Check if current site is supported (job site, detected form, or local test server)
   const isSupported = isSupportedJobSite();
   if (!isSupported) {
@@ -851,13 +917,36 @@ function initApplyMate(): void {
     shadowRoot = host.shadowRoot;
   }
 
-  renderUI();
-  reportToBackground();
+  const pageSnapshot = snapshot ?? getPageSnapshot();
+  renderUI(pageSnapshot);
+  reportToBackground(pageSnapshot);
 }
 
 // ─── Lifecycle & Dynamic SPA Monitoring ───────────────────────────────────────
+void refreshExtensionSettings().then(() => {
+  if (document.readyState !== "loading") {
+    initApplyMate();
+  }
+});
+
+if (ext.storage?.onChanged?.addListener) {
+  ext.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local" || !changes[EXTERNAL_SETTINGS_KEY]) return;
+    extensionSettings = normalizeExtensionSettings(changes[EXTERNAL_SETTINGS_KEY].newValue);
+    awaitingConfirmFill = false;
+    if (!extensionSettings.showFloatingButton) {
+      document.getElementById(HOST_ID)?.remove();
+      shadowRoot = null;
+    } else {
+      initApplyMate();
+    }
+  });
+}
+
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initApplyMate);
+  document.addEventListener("DOMContentLoaded", () => {
+    void refreshExtensionSettings().then(() => initApplyMate());
+  });
 } else {
   initApplyMate();
 }
@@ -871,22 +960,41 @@ function handleDomChange(): void {
     const prevFieldsCount = currentFormDetection.fieldsCount;
     const prevTypesSig = currentFormDetection.classifiedTypes.join(",");
 
-    currentFormDetection = detectApplicationForm();
-    const nextTypesSig = currentFormDetection.classifiedTypes.join(",");
+    const snapshot = getPageSnapshot();
+    const nextTypesSig = snapshot.formDetection.classifiedTypes.join(",");
 
     const stepOrFormChanged =
-      prevDetected !== currentFormDetection.detected ||
-      prevFieldsCount !== currentFormDetection.fieldsCount ||
+      prevDetected !== snapshot.formDetection.detected ||
+      prevFieldsCount !== snapshot.formDetection.fieldsCount ||
       prevTypesSig !== nextTypesSig;
 
     if (stepOrFormChanged) {
       resetAutofillState();
     }
 
-    if (stepOrFormChanged || !document.getElementById(HOST_ID)) {
-      initApplyMate();
+    if (stepOrFormChanged || (!document.getElementById(HOST_ID) && isSupportedJobSite())) {
+      initApplyMate(snapshot);
     }
   }, 350);
+}
+
+function mutationHasFormControls(mutations: MutationRecord[]): boolean {
+  for (const m of mutations) {
+    const targetEl = m.target as Element | null;
+    if (targetEl?.closest?.(`#${HOST_ID}`)) continue;
+    for (const node of Array.from(m.addedNodes)) {
+      if (node.nodeType !== 1) continue;
+      const el = node as Element;
+      if (el.id === HOST_ID || el.closest?.(`#${HOST_ID}`)) continue;
+      if (
+        el.matches?.("form, input, textarea, select") ||
+        el.querySelector?.("form, input, textarea, select")
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 // Detect clicks on multi-step "Next" / "Continue" / "Review" buttons and rescan
@@ -895,7 +1003,7 @@ document.addEventListener(
   (e) => {
     const target = e.target as HTMLElement | null;
     const btn = target?.closest?.("button, [role='button'], input[type='button']");
-    if (!btn || btn.closest("#applymate-extension-root")) return;
+    if (!btn || btn.closest(`#${HOST_ID}`)) return;
     const label = (
       btn.textContent ||
       btn.getAttribute("aria-label") ||
@@ -914,7 +1022,12 @@ document.addEventListener(
 window.addEventListener("popstate", handleDomChange);
 window.addEventListener("hashchange", handleDomChange);
 
-const observer = new MutationObserver(handleDomChange);
+const observer = new MutationObserver((mutations) => {
+  if (!extensionSettings.autoDetect) return;
+  if (mutationHasFormControls(mutations)) {
+    handleDomChange();
+  }
+});
 observer.observe(document.documentElement, {
   childList: true,
   subtree: true,

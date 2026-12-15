@@ -8,6 +8,7 @@ import type { StoredResumeMetadata } from "@/types/resume";
 import { ResumeUploadZone } from "@/components/resume/ResumeUploadZone";
 import { ActiveResumeCard } from "@/components/resume/ActiveResumeCard";
 import { ResumeList } from "@/components/resume/ResumeList";
+import { triggerBrowserDownload } from "@/utils/download";
 import {
   ResumeConfirmationModal,
   type ConfirmationAction,
@@ -108,15 +109,7 @@ export default function ResumePage() {
         setErrorMessage("Resume file not found in IndexedDB.");
         return;
       }
-      const blob = new Blob([record.data], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = record.fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      triggerBrowserDownload(record.fileName, record.data, "application/pdf");
     } catch {
       setErrorMessage("Could not download PDF from IndexedDB.");
     }

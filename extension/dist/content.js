@@ -708,6 +708,29 @@
       matchedSignal: winner.matchedSignal
     };
   }
+  function classifyAllFields(root = typeof document !== "undefined" ? document : {}) {
+    const selector = "input, textarea, select";
+    const elements = Array.from(
+      root.querySelectorAll?.(selector) ?? []
+    );
+    const results = [];
+    const seenTypes = /* @__PURE__ */ new Map();
+    for (const el of elements) {
+      if (typeof el.closest === "function" && el.closest("#applymate-extension-root")) continue;
+      const classification = classifyFormField(el);
+      if (!classification) continue;
+      const existingIdx = seenTypes.get(classification.type);
+      if (existingIdx !== void 0) {
+        if (classification.confidence > results[existingIdx].classification.confidence) {
+          results[existingIdx] = { element: el, classification };
+        }
+      } else {
+        seenTypes.set(classification.type, results.length);
+        results.push({ element: el, classification });
+      }
+    }
+    return results;
+  }
 
   // extension/src/detector.ts
   var PLATFORM_PATTERNS = [
@@ -1189,6 +1212,18 @@ ${text}`;
     };
   }
 
+  // extension/src/dashboardUrl.ts
+  var DEFAULT_DASHBOARD_URL = "http://localhost:3000";
+  function getDashboardBaseUrl() {
+    const configured = true ? "http://localhost:3000" : "";
+    const cleaned = configured.trim().replace(/\/+$/, "");
+    return cleaned || DEFAULT_DASHBOARD_URL;
+  }
+  function getDashboardPageUrl(routePath) {
+    const normalized = routePath.startsWith("/") ? routePath : `/${routePath}`;
+    return `${getDashboardBaseUrl()}${normalized}`;
+  }
+
   // src/lib/profile/defaultProfile.ts
   var EMPTY_PROFILE = {
     personal: {
@@ -1222,6 +1257,26 @@ ${text}`;
     updatedAt: ""
   };
   var DEFAULT_PROFILE = EMPTY_PROFILE;
+
+  // extension/src/externalBridge.ts
+  var EXTERNAL_SETTINGS_KEY = "applymate_settings";
+  var DEFAULT_EXTENSION_SETTINGS = {
+    showFloatingButton: true,
+    autoDetect: true,
+    confirmBeforeFill: true
+  };
+  function normalizeExtensionSettings(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return { ...DEFAULT_EXTENSION_SETTINGS };
+    }
+    const obj = raw;
+    return {
+      showFloatingButton: typeof obj.showFloatingButton === "boolean" ? obj.showFloatingButton : DEFAULT_EXTENSION_SETTINGS.showFloatingButton,
+      autoDetect: typeof obj.autoDetect === "boolean" ? obj.autoDetect : DEFAULT_EXTENSION_SETTINGS.autoDetect,
+      confirmBeforeFill: typeof obj.confirmBeforeFill === "boolean" ? obj.confirmBeforeFill : DEFAULT_EXTENSION_SETTINGS.confirmBeforeFill,
+      updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : void 0
+    };
+  }
 
   // extension/autofill/siteAdapters.ts
   function hint(type, label, confidence = 0.94) {
@@ -1613,18 +1668,19 @@ ${text}`;
       case "location":
         return personal.location || null;
       case "city": {
-        if (!personal.location) return null;
-        if (personal.location.includes(",")) {
-          return personal.location.split(",")[0].trim();
-        }
-        return personal.location;
+        const locParts = personal.location ? personal.location.split(",").map((p) => p.trim()).filter(Boolean) : [];
+        return locParts[0] || null;
       }
-      case "state":
-        return "Delhi";
-      case "country":
-        return "India";
+      case "state": {
+        const locParts = personal.location ? personal.location.split(",").map((p) => p.trim()).filter(Boolean) : [];
+        return locParts.length >= 3 ? locParts[locParts.length - 2] : null;
+      }
+      case "country": {
+        const locParts = personal.location ? personal.location.split(",").map((p) => p.trim()).filter(Boolean) : [];
+        return locParts.length >= 2 ? locParts[locParts.length - 1] : null;
+      }
       case "postalCode":
-        return "110001";
+        return null;
       case "currentCompany": {
         const currentJob = experience.find((e) => e.current) ?? experience[0];
         return currentJob?.company || null;
@@ -1690,6 +1746,21 @@ ${text}`;
       default:
         return null;
     }
+  }
+  function isHiddenOrHoneypot(el) {
+    if (el.getAttribute?.("aria-hidden") === "true") return true;
+    if (typeof el.hasAttribute === "function" && el.hasAttribute("hidden")) return true;
+    const styleObj = el.style;
+    if (styleObj?.display === "none" || styleObj?.visibility === "hidden") return true;
+    if (typeof getComputedStyle === "function" && typeof Element !== "undefined" && el instanceof Element) {
+      try {
+        const cs = getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden") return true;
+        if (cs.opacity === "0" && el.tabIndex === -1) return true;
+      } catch {
+      }
+    }
+    return false;
   }
   function executeAutofill(profile, options = {}) {
     const activePlatform = options.platform ?? (typeof location !== "undefined" ? detectJobPlatform(location.href, location.hostname) : "Generic Application");
@@ -1760,6 +1831,9 @@ ${text}`;
           continue;
         }
         if (el.disabled || el.readOnly) {
+          continue;
+        }
+        if (isHiddenOrHoneypot(el)) {
           continue;
         }
         const classification = classifyFieldForPlatform(el, activePlatform);
@@ -2047,7 +2121,19 @@ ${text}`;
   var shadowRoot = null;
   var isCardOpen = false;
   var isButtonHidden = false;
+  var globalOutsideClickBound = false;
+  var awaitingConfirmFill = false;
+  var extensionSettings = { ...DEFAULT_EXTENSION_SETTINGS };
   var currentFormDetection = detectApplicationForm();
+  async function refreshExtensionSettings() {
+    try {
+      const res = await ext.runtime.sendMessage({ type: "GET_SETTINGS" });
+      if (res?.type === "GET_SETTINGS_RES" && res.payload) {
+        extensionSettings = normalizeExtensionSettings(res.payload);
+      }
+    } catch {
+    }
+  }
   function getPageSnapshot() {
     currentFormDetection = detectApplicationForm();
     return {
@@ -2058,8 +2144,8 @@ ${text}`;
       formDetection: currentFormDetection
     };
   }
-  function reportToBackground() {
-    const info = getPageSnapshot();
+  function reportToBackground(snapshot) {
+    const info = snapshot ?? getPageSnapshot();
     console.log(
       `[ApplyMate] Page detected: "${info.title}" (${info.host}) \u2014 Form detected: ${info.formDetection.detected} (${info.formDetection.platform})`
     );
@@ -2504,9 +2590,9 @@ ${text}`;
   function escapeHtml(str) {
     return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-  function renderUI() {
+  function renderUI(snapshot) {
     if (!shadowRoot) return;
-    const info = getPageSnapshot();
+    const info = snapshot ?? getPageSnapshot();
     const form = info.formDetection;
     const safeTitle = escapeHtml(info.title);
     const safeUrl = escapeHtml(info.url);
@@ -2597,7 +2683,7 @@ ${text}`;
             </svg>
             <span id="btn-autofill-text">Autofill Form</span>
           </button>
-          <a href="http://localhost:3000/profile" target="_blank" rel="noreferrer" class="btn-dashboard" title="Open ApplyMate Candidate Profile">
+          <a href="${escapeHtml(getDashboardPageUrl("/profile"))}" target="_blank" rel="noreferrer" class="btn-dashboard" title="Open ApplyMate Candidate Profile">
             <span>Profile</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
@@ -2680,6 +2766,26 @@ ${text}`;
     const profileToUse = profile ?? DEFAULT_PROFILE;
     const result = executeAutofill(profileToUse);
     displayAutofillFeedback(result);
+    if (!result.duplicatePrevented) {
+      try {
+        ext.runtime.sendMessage({
+          type: "EVENT_LOG",
+          payload: {
+            id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            eventType: "autofill",
+            tabHost: location.hostname,
+            tabUrl: location.href,
+            timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+            fieldsFilledCount: result.filledCount,
+            detectedFieldsCount: result.totalFieldsFound,
+            success: result.success,
+            message: result.message
+          }
+        }).catch(() => {
+        });
+      } catch {
+      }
+    }
     return result;
   }
   function attachEventHandlers() {
@@ -2703,6 +2809,20 @@ ${text}`;
     btnAutofill?.addEventListener("click", async (e) => {
       e.stopPropagation();
       const btnText = shadowRoot?.getElementById("btn-autofill-text");
+      if (extensionSettings.confirmBeforeFill && !awaitingConfirmFill) {
+        const detected = classifyAllFields(document);
+        awaitingConfirmFill = true;
+        if (btnText) {
+          btnText.textContent = detected.length > 0 ? `Confirm Fill (${detected.length})` : "Confirm Fill";
+        }
+        const feedbackEl = shadowRoot?.getElementById("autofill-feedback");
+        if (feedbackEl) {
+          feedbackEl.className = "autofill-feedback empty";
+          feedbackEl.innerHTML = `<div class="autofill-summary-header"><span>Preview ready: ${detected.length} field(s) matched. Click Confirm Fill to populate.</span></div>`;
+        }
+        return;
+      }
+      awaitingConfirmFill = false;
       if (btnText) btnText.textContent = "Autofilling\u2026";
       await triggerAutofill();
     });
@@ -2730,21 +2850,29 @@ ${text}`;
       }
       renderUI();
     });
-    window.addEventListener(
-      "click",
-      (e) => {
-        if (!isCardOpen) return;
-        const path = e.composedPath();
-        const host = document.getElementById(HOST_ID);
-        if (host && !path.includes(host)) {
-          isCardOpen = false;
-          card?.classList.remove("open");
-        }
-      },
-      { capture: true }
-    );
+    if (!globalOutsideClickBound) {
+      globalOutsideClickBound = true;
+      window.addEventListener(
+        "click",
+        (e) => {
+          if (!isCardOpen || !shadowRoot) return;
+          const path = e.composedPath();
+          const host = document.getElementById(HOST_ID);
+          if (host && !path.includes(host)) {
+            isCardOpen = false;
+            shadowRoot.getElementById("applymate-card")?.classList.remove("open");
+          }
+        },
+        { capture: true }
+      );
+    }
   }
-  function initApplyMate() {
+  function initApplyMate(snapshot) {
+    if (!extensionSettings.showFloatingButton) {
+      document.getElementById(HOST_ID)?.remove();
+      shadowRoot = null;
+      return;
+    }
     const isSupported = isSupportedJobSite();
     if (!isSupported) {
       return;
@@ -2763,11 +2891,32 @@ ${text}`;
     } else if (!shadowRoot && host.shadowRoot) {
       shadowRoot = host.shadowRoot;
     }
-    renderUI();
-    reportToBackground();
+    const pageSnapshot = snapshot ?? getPageSnapshot();
+    renderUI(pageSnapshot);
+    reportToBackground(pageSnapshot);
+  }
+  void refreshExtensionSettings().then(() => {
+    if (document.readyState !== "loading") {
+      initApplyMate();
+    }
+  });
+  if (ext.storage?.onChanged?.addListener) {
+    ext.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== "local" || !changes[EXTERNAL_SETTINGS_KEY]) return;
+      extensionSettings = normalizeExtensionSettings(changes[EXTERNAL_SETTINGS_KEY].newValue);
+      awaitingConfirmFill = false;
+      if (!extensionSettings.showFloatingButton) {
+        document.getElementById(HOST_ID)?.remove();
+        shadowRoot = null;
+      } else {
+        initApplyMate();
+      }
+    });
   }
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initApplyMate);
+    document.addEventListener("DOMContentLoaded", () => {
+      void refreshExtensionSettings().then(() => initApplyMate());
+    });
   } else {
     initApplyMate();
   }
@@ -2778,23 +2927,38 @@ ${text}`;
       const prevDetected = currentFormDetection.detected;
       const prevFieldsCount = currentFormDetection.fieldsCount;
       const prevTypesSig = currentFormDetection.classifiedTypes.join(",");
-      currentFormDetection = detectApplicationForm();
-      const nextTypesSig = currentFormDetection.classifiedTypes.join(",");
-      const stepOrFormChanged = prevDetected !== currentFormDetection.detected || prevFieldsCount !== currentFormDetection.fieldsCount || prevTypesSig !== nextTypesSig;
+      const snapshot = getPageSnapshot();
+      const nextTypesSig = snapshot.formDetection.classifiedTypes.join(",");
+      const stepOrFormChanged = prevDetected !== snapshot.formDetection.detected || prevFieldsCount !== snapshot.formDetection.fieldsCount || prevTypesSig !== nextTypesSig;
       if (stepOrFormChanged) {
         resetAutofillState();
       }
-      if (stepOrFormChanged || !document.getElementById(HOST_ID)) {
-        initApplyMate();
+      if (stepOrFormChanged || !document.getElementById(HOST_ID) && isSupportedJobSite()) {
+        initApplyMate(snapshot);
       }
     }, 350);
+  }
+  function mutationHasFormControls(mutations) {
+    for (const m of mutations) {
+      const targetEl = m.target;
+      if (targetEl?.closest?.(`#${HOST_ID}`)) continue;
+      for (const node of Array.from(m.addedNodes)) {
+        if (node.nodeType !== 1) continue;
+        const el = node;
+        if (el.id === HOST_ID || el.closest?.(`#${HOST_ID}`)) continue;
+        if (el.matches?.("form, input, textarea, select") || el.querySelector?.("form, input, textarea, select")) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
   document.addEventListener(
     "click",
     (e) => {
       const target = e.target;
       const btn = target?.closest?.("button, [role='button'], input[type='button']");
-      if (!btn || btn.closest("#applymate-extension-root")) return;
+      if (!btn || btn.closest(`#${HOST_ID}`)) return;
       const label = (btn.textContent || btn.getAttribute("aria-label") || btn.value || "").toLowerCase().trim();
       if (/\b(next|continue|save\s*and\s*continue|proceed|review)\b/.test(label)) {
         setTimeout(handleDomChange, 450);
@@ -2804,7 +2968,12 @@ ${text}`;
   );
   window.addEventListener("popstate", handleDomChange);
   window.addEventListener("hashchange", handleDomChange);
-  var observer = new MutationObserver(handleDomChange);
+  var observer = new MutationObserver((mutations) => {
+    if (!extensionSettings.autoDetect) return;
+    if (mutationHasFormControls(mutations)) {
+      handleDomChange();
+    }
+  });
   observer.observe(document.documentElement, {
     childList: true,
     subtree: true

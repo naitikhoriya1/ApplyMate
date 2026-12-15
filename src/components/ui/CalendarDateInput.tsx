@@ -129,43 +129,44 @@ export function CalendarDateInput({
 
   return (
     <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={openCalendar}
-        className={`w-full rounded-xl border px-3 py-2 text-sm text-left flex items-center justify-between gap-2 transition-colors ${
+      <div
+        className={`w-full rounded-xl border text-sm flex items-center justify-between gap-2 transition-colors ${
           error
             ? "border-red-400 dark:border-red-500/70 bg-white dark:bg-zinc-900"
             : "border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-600"
-        } ${disabled ? "opacity-50 cursor-not-allowed bg-zinc-50 dark:bg-zinc-800/50" : "cursor-pointer"}`}
+        } ${disabled ? "opacity-50 bg-zinc-50 dark:bg-zinc-800/50" : ""}`}
       >
-        <span
-          className={
-            value
-              ? "text-zinc-900 dark:text-zinc-100"
-              : "text-zinc-400 dark:text-zinc-500"
-          }
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={openCalendar}
+          className={`flex-1 px-3 py-2 text-left flex items-center justify-between gap-2 min-w-0 ${
+            disabled ? "cursor-not-allowed" : "cursor-pointer"
+          }`}
         >
-          {value ? formatDisplay(value) : placeholder}
-        </span>
-        <span className="flex items-center gap-1 shrink-0 text-zinc-400">
-          {value && !disabled && (
-            <span
-              role="button"
-              tabIndex={-1}
-              aria-label="Clear date"
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange("");
-              }}
-              className="p-0.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-600"
-            >
-              <X className="w-3.5 h-3.5" />
-            </span>
-          )}
-          <Calendar className="w-4 h-4" />
-        </span>
-      </button>
+          <span
+            className={
+              value
+                ? "text-zinc-900 dark:text-zinc-100 truncate"
+                : "text-zinc-400 dark:text-zinc-500 truncate"
+            }
+          >
+            {value ? formatDisplay(value) : placeholder}
+          </span>
+          <Calendar className="w-4 h-4 shrink-0 text-zinc-400" />
+        </button>
+
+        {value && !disabled && (
+          <button
+            type="button"
+            aria-label="Clear date"
+            onClick={() => onChange("")}
+            className="mr-2 p-1 rounded text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-600 shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
 
       {open && !disabled && (
         <div className="absolute left-0 top-[calc(100%+6px)] z-50 w-72 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl p-3.5 space-y-3">

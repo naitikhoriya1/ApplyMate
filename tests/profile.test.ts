@@ -44,8 +44,8 @@ test("validateSocial validates URL structure", () => {
 
   const invalid = validateSocial({
     linkedin: "linkedin.com/naitik",
-    github: "github.com/naitik",
-    portfolio: "invalid",
+    github: "https://not a valid url",
+    portfolio: "javascript:alert(1)",
   });
   assert.strictEqual(isValid(invalid), false);
   assert.strictEqual(typeof invalid.linkedin, "string");
@@ -75,7 +75,7 @@ test("validateExperience ensures required fields and valid dates", () => {
   // Chronological validation on month-name strings ("May 2026" -> "Aug 2026")
   const monthStrings = validateExperience({
     id: "test-months",
-    company: "Fibe India",
+    company: "Company Name",
     role: "Software Engineer Intern",
     startDate: "May 2026",
     endDate: "Aug 2026",
@@ -102,6 +102,18 @@ test("validateEducation ensures required fields", () => {
   assert.strictEqual(isValid(invalid), false);
   assert.strictEqual(typeof invalid.institution, "string");
   assert.strictEqual(typeof invalid.degree, "string");
+
+  const reversedDates = validateEducation({
+    id: "test-reversed",
+    institution: "State University",
+    degree: "B.Tech",
+    fieldOfStudy: "Computer Science",
+    startDate: "2026-05",
+    endDate: "2024-05",
+    current: false,
+  });
+  assert.strictEqual(isValid(reversedDates), false);
+  assert.match(reversedDates.endDate ?? "", /after start date/i);
 });
 
 test("computeCompletion calculates accurate completion score", () => {

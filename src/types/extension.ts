@@ -1,28 +1,38 @@
-// Shared Extension types for ApplyMate Safari Extension
+/**
+ * ApplyMate — Dashboard <-> Extension Shared Message Contracts
+ *
+ * Design choice: Rather than maintaining a diverging parallel enum, this file
+ * re-exports the canonical WebExtension message contracts directly from
+ * `extension/src/types.ts` (replacing the older unused stub types).
+ */
 
-export type ExtensionMessageType =
-  | "WEBPAGE_DETECTED"
-  | "GET_PROFILE"
-  | "AUTOFILL_TRIGGER"
-  | "STATUS_PING";
+export type {
+  MessageType,
+  Message,
+  AnyMessage,
+  JobPlatform,
+  FormDetectionResult,
+  AutofillExecutionResult,
+  PageInfoPayload,
+  ProfileSyncPushMessage,
+  ProfileSyncResMessage,
+  ProfileSyncResPayload,
+  AutofillEventLog,
+  EventLogMessage,
+  GetEventLogMessage,
+  GetEventLogResMessage,
+  GetEventLogResPayload,
+  ExtensionSettings,
+  SettingsSyncPushMessage,
+  SettingsSyncResMessage,
+  SettingsSyncResPayload,
+  GetSettingsMessage,
+  GetSettingsResMessage,
+  PongMessage,
+} from "../../extension/src/types";
 
-export interface ExtensionMessage<T = unknown> {
-  type: ExtensionMessageType;
-  payload?: T;
-  title?: string;
-  url?: string;
+export interface ExtensionSyncStatus {
+  connected: boolean;
+  lastSyncedAt?: string;
+  reason?: string;
 }
-
-export interface AutofillFieldMapping {
-  fieldId: string;
-  formKey: string;
-  value: string;
-  confidence: number;
-}
-
-export interface ExtensionStatus {
-  enabled: boolean;
-  version: string;
-  hasProfileData: boolean;
-}
-

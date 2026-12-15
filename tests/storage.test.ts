@@ -263,3 +263,137 @@ test("ProfileStorageService exports and imports JSON", async () => {
   const badImport = await service.importProfileJson("not-json");
   assert.strictEqual(badImport.success, false);
 });
+
+test("sanitizeProfileData strips unsafe URL protocols from social links", () => {
+  const sanitized = sanitizeProfileData({
+    ...EMPTY_PROFILE,
+    social: {
+      linkedin: "javascript:alert(1)",
+      github: "data:text/html,xss",
+      portfolio: "https://candidate.dev",
+    },
+  });
+  assert.strictEqual(sanitized.healed, true);
+  assert.strictEqual(sanitized.profile.social.linkedin, "");
+  assert.strictEqual(sanitized.profile.social.github, "");
+  assert.strictEqual(sanitized.profile.social.portfolio, "https://candidate.dev/");
+});
+
+test("ProfileStorageService resetProfile clears stored key, supports strict save, and reports all import validation errors", async () => {
+  const adapter = new MemoryStorageAdapter();
+  const service = new ProfileStorageService(adapter);
+
+  await service.saveProfile(DEFAULT_PROFILE);
+  assert.ok(await adapter.get("applymate_profile"));
+
+  await service.resetProfile();
+  assert.strictEqual(await adapter.get("applymate_profile"), null);
+
+  // Strict save rejects incomplete profile without writing
+  const strictRes = await service.saveProfile(EMPTY_PROFILE, { strict: true });
+  assert.strictEqual(strictRes.valid, false);
+  assert.strictEqual(await adapter.get("applymate_profile"), null);
+
+  // importProfileJson returns preference validation errors when preferences are missing
+  const missingPrefs = {
+    ...DEFAULT_PROFILE,
+    preferences: { ...DEFAULT_PROFILE.preferences, workAuthorization: "", noticePeriod: "" },
+  };
+  const importRes = await service.importProfileJson(JSON.stringify(missingPrefs));
+  assert.strictEqual(importRes.success, false);
+  assert.ok(
+    importRes.errors?.some((msg) => /work authorization|notice period/i.test(msg)),
+    "Expected preference validation errors in importProfileJson response"
+  );
+});
+
+test("WebExtensionStorageAdapter handles Chrome callback-style API and lastError", async () => {
+  const store: Record<string, unknown> = {};
+  let nextError: { message: string } | undefined;
+
+  (globalThis as unknown as { browser?: unknown }).browser = undefined;
+  (globalThis as unknown as { chrome?: unknown }).chrome = {
+    runtime: {
+      get lastError() {
+        return nextError;
+      },
+    },
+    storage: {
+      local: {
+        get: (key: string | null, cb: (res: Record<string, unknown>) => void) => {
+          if (!key) cb({ ...store });
+          else cb({ [key]: store[key] });
+        },
+        set: (items: Record<string, unknown>, cb: () => void) => {
+          if (!nextError) Object.assign(store, items);
+          cb();
+        },
+        remove: (key: string, cb: () => void) => {
+          if (!nextError) delete store[key];
+          cb();
+        },
+        clear: (cb: () => void) => {
+          if (!nextError) {
+            for (const k of Object.keys(store)) delete store[k];
+          }
+          cb();
+        },
+      },
+    },
+  };
+
+  try {
+    const adapter = new WebExtensionStorageAdapter();
+    await adapter.set("profile", { name: "Naitik" });
+    assert.deepStrictEqual(await adapter.get("profile"), { name: "Naitik" });
+    assert.deepStrictEqual(await adapter.getAll(), { profile: { name: "Naitik" } });
+
+    await adapter.remove("profile");
+    assert.strictEqual(await adapter.get("profile"), null);
+
+    await adapter.set("temp", 123);
+    await adapter.clear();
+    assert.strictEqual(await adapter.get("temp"), null);
+
+    nextError = { message: "Quota exceeded" };
+    await assert.rejects(() => adapter.set("overflow", "x"), /Quota exceeded/);
+    await assert.rejects(() => adapter.remove("overflow"), /Quota exceeded/);
+    await assert.rejects(() => adapter.clear(), /Quota exceeded/);
+  } finally {
+    delete (globalThis as unknown as { browser?: unknown }).browser;
+    delete (globalThis as unknown as { chrome?: unknown }).chrome;
+  }
+});
+
+test("sanitizeProfileData flags healed=true and records issues for malformed nested fields, skills, and updatedAt", () => {
+  const res = sanitizeProfileData({
+    personal: {
+      ...EMPTY_PROFILE.personal,
+      firstName: "  Naitik  ",
+      lastName: 99,
+    },
+    experience: [
+      {
+        company: "Acme",
+        role: "SDET",
+        startDate: "2026-01",
+        skills: [" Playwright ", "Playwright", "", 42],
+      },
+    ],
+    education: [{ degree: "B.Tech" }],
+    skills: [" TypeScript ", "TypeScript", "   ", 123],
+    preferences: { willingToRelocate: "yes", workAuthorization: 123 },
+    updatedAt: "not-a-valid-iso-date",
+  });
+
+  assert.strictEqual(res.healed, true);
+  assert.strictEqual(res.profile.personal.firstName, "  Naitik  ");
+  assert.strictEqual(res.profile.personal.lastName, "");
+  assert.ok(res.profile.experience[0].id.length > 0);
+  assert.deepStrictEqual(res.profile.experience[0].skills, ["Playwright"]);
+  assert.deepStrictEqual(res.profile.skills, ["TypeScript"]);
+  assert.strictEqual(res.profile.preferences.willingToRelocate, false);
+  assert.ok(res.issues.some((i) => i.includes("personal.lastName")));
+  assert.ok(res.issues.some((i) => i.includes("preferences.willingToRelocate")));
+  assert.ok(res.issues.some((i) => i.includes("updatedAt")));
+});

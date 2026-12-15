@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,6 +14,12 @@ import {
   Moon,
 } from "lucide-react";
 import { useProfile, useSetupCompleted } from "@/lib/storage/profileStorage";
+import {
+  getExtensionSyncServerSnapshot,
+  getLastExtensionSyncStatus,
+  pingExtensionBridge,
+  subscribeExtensionSyncStatus,
+} from "@/lib/extension/syncClient";
 
 interface SidebarProps {
   onNavigate?: () => void;
@@ -52,6 +58,11 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [profile] = useProfile();
   const [setupCompleted] = useSetupCompleted();
+  const extSyncStatus = useSyncExternalStore(
+    subscribeExtensionSyncStatus,
+    getLastExtensionSyncStatus,
+    getExtensionSyncServerSnapshot
+  );
 
   const fullName = `${profile.personal.firstName} ${profile.personal.lastName}`.trim();
   const initialsText =
@@ -67,6 +78,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
     const shouldBeDark = stored ? stored === "dark" : prefersDark;
     document.documentElement.classList.toggle("dark", shouldBeDark);
     queueMicrotask(() => setIsDarkMode(shouldBeDark));
+    void pingExtensionBridge();
   }, []);
 
   const toggleTheme = () => {
@@ -141,23 +153,35 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       </div>
 
       {/* Safari Extension Status Widget */}
-      <div className="p-4 mx-3 mb-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/60 dark:border-zinc-800">
+      <Link
+        href="/settings"
+        onClick={onNavigate}
+        className="block p-4 mx-3 mb-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/60 dark:border-zinc-800 hover:border-blue-300 dark:hover:border-blue-800 transition-colors"
+      >
         <div className="flex items-center justify-between mb-1.5">
           <div className="flex items-center gap-1.5">
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              {extSyncStatus.connected && (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              )}
+              <span
+                className={`relative inline-flex rounded-full h-2 w-2 ${
+                  extSyncStatus.connected ? "bg-emerald-500" : "bg-amber-400"
+                }`}
+              ></span>
             </span>
             <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-              Safari Extension
+              {extSyncStatus.connected ? "Extension Connected" : "Bridge Offline"}
             </span>
           </div>
           <span className="text-[10px] text-zinc-400 font-medium">v1.0.0</span>
         </div>
         <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight">
-          Ready to autofill on supported job boards.
+          {extSyncStatus.connected
+            ? "Synced with ApplyMate Safari/Chrome runtime."
+            : "Enable extension or pair in Settings."}
         </p>
-      </div>
+      </Link>
 
       {/* Footer / User Profile & Theme Toggle */}
       <div className="p-4 border-t border-zinc-100 dark:border-zinc-800/60 flex items-center justify-between">

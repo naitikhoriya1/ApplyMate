@@ -1,35 +1,27 @@
 import { NextResponse } from "next/server";
 import { parseResumeTextToProfile } from "@/lib/resume/resumeParser";
-import { getCorsHeaders, isTrustedOrigin } from "@/lib/security/cors";
+import { sanitizeProfileData } from "@/lib/storage/sanitizer";
+import { guardApiRequest, handleCorsPreflight } from "@/lib/security/apiGuard";
+import { callOpenAIChatCompletion } from "@/lib/ai/openaiClient";
+
+const MAX_RESUME_TEXT_CHARS = 30_000;
 
 export async function OPTIONS(req: Request) {
-  const origin = req.headers.get("origin");
-  if (origin && !isTrustedOrigin(origin)) {
-    return new NextResponse(null, { status: 403 });
-  }
-  return new NextResponse(null, { status: 204, headers: getCorsHeaders(req) });
+  return handleCorsPreflight(req);
 }
 
 export async function POST(req: Request) {
-  const origin = req.headers.get("origin");
-  if (origin && !isTrustedOrigin(origin)) {
-    return NextResponse.json({ error: "Untrusted origin." }, { status: 403 });
-  }
+  const guard = await guardApiRequest(req, {
+    rateLimitKey: "ai-parse-resume",
+    maxRequestsPerMinute: 15,
+    maxBodyBytes: 131_072,
+  });
+  if (!guard.ok) return guard.response;
 
-  const corsHeaders = getCorsHeaders(req);
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON body." },
-      { status: 400, headers: corsHeaders }
-    );
-  }
-
+  const { body, corsHeaders } = guard;
   const rawText =
     body && typeof body === "object" && typeof (body as { text?: unknown }).text === "string"
-      ? (body as { text: string }).text
+      ? (body as { text: string }).text.slice(0, MAX_RESUME_TEXT_CHARS)
       : "";
 
   if (!rawText.trim()) {
@@ -50,69 +42,46 @@ export async function POST(req: Request) {
   }
 
   try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
-        temperature: 0.1,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content:
-              "Extract ONLY explicitly stated candidate fields from the resume text into JSON matching { personal: { firstName, lastName, professionalTitle, email, phone, location, bio }, social: { linkedin, github, portfolio }, skills: string[], education: [{ degree, fieldOfStudy, institution, startDate, endDate }], experience: [{ role, company, startDate, endDate, current, description, skills }] }. Never invent information.",
-          },
-          { role: "user", content: rawText.slice(0, 6000) },
-        ],
-      }),
-      signal: AbortSignal.timeout(20_000),
+    const { content } = await callOpenAIChatCompletion({
+      apiKey,
+      temperature: 0.1,
+      responseFormat: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content:
+            "Extract ONLY explicitly stated candidate fields from the resume text into JSON matching { personal: { firstName, lastName, professionalTitle, email, phone, location, bio }, social: { linkedin, github, portfolio }, skills: string[], education: [{ degree, fieldOfStudy, institution, startDate, endDate }], experience: [{ role, company, startDate, endDate, current, description, skills }] }. Never invent information.",
+        },
+        { role: "user", content: rawText.slice(0, 6000) },
+      ],
     });
 
-    if (!res.ok) {
-      return NextResponse.json(
-        { profile: deterministic, mode: "local" },
-        { headers: corsHeaders }
-      );
-    }
-
-    const json = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const content = json.choices?.[0]?.message?.content;
-    if (!content) {
-      return NextResponse.json(
-        { profile: deterministic, mode: "local" },
-        { headers: corsHeaders }
-      );
-    }
-
     const parsed = JSON.parse(content) as Record<string, unknown>;
+    const merged = {
+      ...deterministic,
+      personal: {
+        ...deterministic.personal,
+        ...((parsed.personal as object) ?? {}),
+      },
+      social: {
+        ...deterministic.social,
+        ...((parsed.social as object) ?? {}),
+      },
+      skills: Array.isArray(parsed.skills)
+        ? parsed.skills
+        : deterministic.skills,
+      education: Array.isArray(parsed.education)
+        ? parsed.education
+        : deterministic.education,
+      experience: Array.isArray(parsed.experience)
+        ? parsed.experience
+        : deterministic.experience,
+    };
+    const sanitized = sanitizeProfileData(merged);
+
     return NextResponse.json(
       {
-        profile: {
-          ...deterministic,
-          personal: {
-            ...deterministic.personal,
-            ...((parsed.personal as object) ?? {}),
-          },
-          social: {
-            ...deterministic.social,
-            ...((parsed.social as object) ?? {}),
-          },
-          skills: Array.isArray(parsed.skills)
-            ? (parsed.skills as string[])
-            : deterministic.skills,
-          education: Array.isArray(parsed.education)
-            ? (parsed.education as typeof deterministic.education)
-            : deterministic.education,
-          experience: Array.isArray(parsed.experience)
-            ? (parsed.experience as typeof deterministic.experience)
-            : deterministic.experience,
-        },
+        profile: sanitized.profile,
         mode: "ai",
       },
       { headers: corsHeaders }

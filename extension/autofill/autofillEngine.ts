@@ -356,18 +356,34 @@ export function resolveValueForField(
     case "location":
       return personal.location || null;
     case "city": {
-      if (!personal.location) return null;
-      if (personal.location.includes(",")) {
-        return personal.location.split(",")[0].trim();
-      }
-      return personal.location;
+      const locParts = personal.location
+        ? personal.location
+            .split(",")
+            .map((p) => p.trim())
+            .filter(Boolean)
+        : [];
+      return locParts[0] || null;
     }
-    case "state":
-      return "Delhi";
-    case "country":
-      return "India";
+    case "state": {
+      const locParts = personal.location
+        ? personal.location
+            .split(",")
+            .map((p) => p.trim())
+            .filter(Boolean)
+        : [];
+      return locParts.length >= 3 ? locParts[locParts.length - 2] : null;
+    }
+    case "country": {
+      const locParts = personal.location
+        ? personal.location
+            .split(",")
+            .map((p) => p.trim())
+            .filter(Boolean)
+        : [];
+      return locParts.length >= 2 ? locParts[locParts.length - 1] : null;
+    }
     case "postalCode":
-      return "110001";
+      return null;
     case "currentCompany": {
       const currentJob = experience.find((e) => e.current) ?? experience[0];
       return currentJob?.company || null;
@@ -443,6 +459,24 @@ export function resolveValueForField(
  * Executes one-click autofill across all detected form controls in `root`.
  * Prevents duplicate runs on the same form unless undone or forced.
  */
+function isHiddenOrHoneypot(el: HTMLElement): boolean {
+  if (el.getAttribute?.("aria-hidden") === "true") return true;
+  if (typeof el.hasAttribute === "function" && el.hasAttribute("hidden")) return true;
+
+  const styleObj = (el as { style?: { display?: string; visibility?: string; opacity?: string } }).style;
+  if (styleObj?.display === "none" || styleObj?.visibility === "hidden") return true;
+
+  if (typeof getComputedStyle === "function" && typeof Element !== "undefined" && el instanceof Element) {
+    try {
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden") return true;
+      if (cs.opacity === "0" && el.tabIndex === -1) return true;
+    } catch {}
+  }
+
+  return false;
+}
+
 export function executeAutofill(
   profile: CandidateProfile,
   options: AutofillOptions = {}
@@ -534,6 +568,9 @@ export function executeAutofill(
         continue;
       }
       if (el.disabled || (el as HTMLInputElement).readOnly) {
+        continue;
+      }
+      if (isHiddenOrHoneypot(el)) {
         continue;
       }
 

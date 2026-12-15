@@ -15,7 +15,7 @@ import type {
   ValidationErrors,
 } from "@/types/profile";
 import type { ValidationResult } from "@/types/storage";
-import { validateEmail } from "../../utils/index.ts";
+import { validateEmail, isValidHttpUrl } from "../../utils/index.ts";
 
 // ─── Personal info ────────────────────────────────────────────────────────────
 
@@ -56,16 +56,15 @@ export function validateSocial(
   data: SocialLinks
 ): ValidationErrors<SocialLinks> {
   const errors: ValidationErrors<SocialLinks> = {};
-  const urlRe = /^https?:\/\/.+/;
 
-  if (data.linkedin && !urlRe.test(data.linkedin.trim()))
-    errors.linkedin = "Must start with http:// or https://";
+  if (data.linkedin && !isValidHttpUrl(data.linkedin))
+    errors.linkedin = "Enter a valid http:// or https:// URL.";
 
-  if (data.github && !urlRe.test(data.github.trim()))
-    errors.github = "Must start with http:// or https://";
+  if (data.github && !isValidHttpUrl(data.github))
+    errors.github = "Enter a valid http:// or https:// URL.";
 
-  if (data.portfolio && !urlRe.test(data.portfolio.trim()))
-    errors.portfolio = "Must start with http:// or https://";
+  if (data.portfolio && !isValidHttpUrl(data.portfolio))
+    errors.portfolio = "Enter a valid http:// or https:// URL.";
 
   return errors;
 }
@@ -92,23 +91,35 @@ export function parseComparableDate(raw: string): number | null {
   return Number.isNaN(ts) ? null : ts;
 }
 
-export function validateExperience(
-  data: Experience
-): ValidationErrors<Experience> {
-  const errors: ValidationErrors<Experience> = {};
-
-  if (!data.company?.trim()) errors.company = "Company name is required.";
-  if (!data.role?.trim()) errors.role = "Role / title is required.";
-  if (!data.startDate) errors.startDate = "Start date is required.";
-  if (!data.current && !data.endDate)
+function validateDateRange(
+  startDate: string,
+  endDate: string,
+  current: boolean
+): { startDate?: string; endDate?: string } {
+  const errors: { startDate?: string; endDate?: string } = {};
+  if (!startDate) errors.startDate = "Start date is required.";
+  if (!current && !endDate) {
     errors.endDate = "End date is required (or mark as current).";
-  if (data.startDate && data.endDate && !data.current) {
-    const startMs = parseComparableDate(data.startDate);
-    const endMs = parseComparableDate(data.endDate);
-    if (startMs !== null && endMs !== null ? endMs < startMs : data.endDate < data.startDate) {
+  }
+  if (startDate && endDate && !current) {
+    const startMs = parseComparableDate(startDate);
+    const endMs = parseComparableDate(endDate);
+    if (startMs !== null && endMs !== null ? endMs < startMs : endDate < startDate) {
       errors.endDate = "End date must be after start date.";
     }
   }
+  return errors;
+}
+
+export function validateExperience(
+  data: Experience
+): ValidationErrors<Experience> {
+  const errors: ValidationErrors<Experience> = {
+    ...validateDateRange(data.startDate, data.endDate, Boolean(data.current)),
+  };
+
+  if (!data.company?.trim()) errors.company = "Company name is required.";
+  if (!data.role?.trim()) errors.role = "Role / title is required.";
 
   return errors;
 }
@@ -118,16 +129,15 @@ export function validateExperience(
 export function validateEducation(
   data: Education
 ): ValidationErrors<Education> {
-  const errors: ValidationErrors<Education> = {};
+  const errors: ValidationErrors<Education> = {
+    ...validateDateRange(data.startDate, data.endDate, Boolean(data.current)),
+  };
 
   if (!data.institution?.trim())
     errors.institution = "Institution name is required.";
   if (!data.degree?.trim()) errors.degree = "Degree is required.";
   if (!data.fieldOfStudy?.trim())
     errors.fieldOfStudy = "Field of study is required.";
-  if (!data.startDate) errors.startDate = "Start date is required.";
-  if (!data.current && !data.endDate)
-    errors.endDate = "End date is required (or mark as current).";
 
   return errors;
 }

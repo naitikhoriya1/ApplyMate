@@ -122,7 +122,7 @@ export function ExperienceManager({ experiences, onChange }: ExperienceManagerPr
                     value={draft.company}
                     onChange={(e) => setDraft({ ...draft, company: e.target.value })}
                     error={!!errors.company}
-                    placeholder="Fibe India"
+                    placeholder="Company Name"
                   />
                 </FormField>
                 <FormField label="Role / Title" error={errors.role} required>

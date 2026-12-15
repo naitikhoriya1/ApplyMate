@@ -25,7 +25,7 @@ export const SAMPLE_PROFILE: CandidateProfile = {
   experience: [
     {
       id: "exp-1",
-      company: "Fibe India",
+      company: "Company Name",
       role: "Software Engineer Intern (Testing & Automation Focus)",
       startDate: "2026-05",
       endDate: "",
@@ -49,7 +49,7 @@ export const SAMPLE_PROFILE: CandidateProfile = {
   education: [
     {
       id: "edu-1",
-      institution: "Bikaner Technical University",
+      institution: "Collage Name",
       degree: "B.Tech",
       fieldOfStudy: "Computer Science and Engineering",
       startDate: "2021-08",
