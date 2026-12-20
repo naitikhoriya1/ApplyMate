@@ -380,3 +380,45 @@ test("Integration: skips hidden and aria-hidden honeypot inputs during autofill"
   assert.strictEqual(displayNoneName.value, "");
   assert.strictEqual(result.summary.filledFields, 1);
 });
+
+test("Integration: undoLastAutofill replays in reverse order and fillSingleField rejects detached elements", () => {
+  const salaryEl = new SimElement({ placeholder: "Expected Salary", value: "" });
+  const mockDoc = {
+    querySelectorAll() {
+      return [salaryEl];
+    },
+  } as unknown as Document;
+
+  const res = executeAutofill(DEFAULT_PROFILE, { root: mockDoc, force: true });
+  const salaryItem = res.fields?.find((f) => f.fieldType === "expectedSalary");
+  assert.ok(salaryItem);
+
+  // Fill the same field twice with different values; undo must restore "" (original), not "12 LPA".
+  assert.strictEqual(fillSingleField(salaryItem.fieldId, DEFAULT_PROFILE, "12 LPA").success, true);
+  assert.strictEqual(fillSingleField(salaryItem.fieldId, DEFAULT_PROFILE, "15 LPA").success, true);
+  assert.strictEqual(salaryEl.value, "15 LPA");
+
+  const undoRes = undoLastAutofill();
+  assert.strictEqual(undoRes.success, true);
+  assert.strictEqual(salaryEl.value, "");
+
+  // Detached element should be rejected cleanly.
+  const detachedEl = new SimElement({ placeholder: "Expected Salary", value: "" }) as SimElement & {
+    isConnected: boolean;
+  };
+  detachedEl.isConnected = false;
+  const detachedDoc = {
+    querySelectorAll() {
+      return [detachedEl];
+    },
+  } as unknown as Document;
+  const res2 = executeAutofill(DEFAULT_PROFILE, { root: detachedDoc, force: true });
+  const detachedItem = res2.fields?.find((f) => f.fieldType === "expectedSalary");
+  assert.ok(detachedItem);
+  detachedEl.isConnected = false;
+  const detachedFill = fillSingleField(detachedItem.fieldId, DEFAULT_PROFILE, "20 LPA");
+  assert.strictEqual(detachedFill.success, false);
+  assert.match(detachedFill.message, /no longer attached/i);
+
+  resetAutofillState();
+});

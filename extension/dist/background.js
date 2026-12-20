@@ -1,20 +1,147 @@
 "use strict";
 (() => {
   // src/lib/profile/defaultProfile.ts
+  var EMPTY_ADDRESS = {
+    currentAddress: "",
+    permanentAddress: "",
+    houseNumber: "",
+    streetName: "",
+    city: "",
+    state: "",
+    country: "",
+    pinCode: "",
+    sameAsPermanent: false
+  };
+  var EMPTY_PROFESSIONAL = {
+    currentCompany: "",
+    currentJobTitle: "",
+    currentDesignation: "",
+    currentEmploymentStatus: "",
+    totalExperience: "",
+    relevantExperience: "",
+    experienceYears: "",
+    experienceMonths: "",
+    internshipExperience: "",
+    previousCompany: "",
+    previousJobTitle: "",
+    previousEmploymentDescription: "",
+    noticePeriod: "",
+    noticePeriodDays: "",
+    servingNoticePeriod: false,
+    availableToJoin: "",
+    immediateJoiner: false,
+    expectedJoiningDate: "",
+    lastWorkingDate: ""
+  };
+  var EMPTY_COMPENSATION = {
+    currentSalary: "",
+    currentCtc: "",
+    currentAnnualCtc: "",
+    currentMonthlySalary: "",
+    expectedSalary: "",
+    expectedCtc: "",
+    expectedAnnualCtc: "",
+    expectedMonthlySalary: "",
+    salaryCurrency: "INR",
+    salaryNegotiable: true
+  };
+  var EMPTY_EDUCATION_SUMMARY = {
+    highestQualification: "",
+    degree: "",
+    educationLevel: "",
+    fieldOfStudy: "",
+    specialization: "",
+    collegeName: "",
+    universityName: "",
+    institutionName: "",
+    graduationYear: "",
+    yearOfPassing: "",
+    educationStartYear: "",
+    educationEndYear: "",
+    cgpa: "",
+    percentage: "",
+    academicProjects: "",
+    certifications: ""
+  };
+  var EMPTY_TECHNICAL_SKILLS = {
+    technicalSkills: [],
+    primarySkills: [],
+    secondarySkills: [],
+    programmingLanguages: [],
+    frameworks: [],
+    testingTools: [],
+    automationTestingTools: [],
+    apiTestingTools: [],
+    databaseSkills: [],
+    toolsAndTechnologies: [],
+    manualTestingExperience: "",
+    automationTestingExperience: "",
+    apiTestingExperience: "",
+    seleniumExperience: "",
+    playwrightExperience: "",
+    cypressExperience: "",
+    sqlExperience: "",
+    skillSummary: ""
+  };
+  var EMPTY_WORK_AUTHORIZATION_DETAILS = {
+    authorizedToWork: true,
+    workAuthorizationStatus: "",
+    visaStatus: "",
+    requireVisaSponsorship: false,
+    validPassport: false,
+    willingToUndergoBackgroundVerification: true
+  };
+  var EMPTY_HR_QUESTIONS = {
+    tellMeAboutYourself: "",
+    professionalSummary: "",
+    careerObjective: "",
+    whyShouldWeHireYou: "",
+    whyInterestedInRole: "",
+    whyJoinCompany: "",
+    whyLookingForChange: "",
+    strengths: "",
+    weaknesses: "",
+    careerGoals: "",
+    greatestAchievement: "",
+    relevantProjectExperience: "",
+    problemSolvingExperience: "",
+    additionalInformation: "",
+    coverLetter: "",
+    recruiterMessage: ""
+  };
+  var EMPTY_DOCUMENTS = {
+    resume: "",
+    coverLetter: "",
+    profilePhoto: "",
+    portfolio: "",
+    certificates: "",
+    academicTranscript: "",
+    experienceLetter: "",
+    payslip: "",
+    otherDocuments: ""
+  };
   var EMPTY_PROFILE = {
     personal: {
       firstName: "",
+      middleName: "",
       lastName: "",
+      fullName: "",
       professionalTitle: "",
       email: "",
       phone: "",
+      countryCode: "",
       location: "",
-      bio: ""
+      bio: "",
+      dateOfBirth: "",
+      gender: "",
+      nationality: "",
+      maritalStatus: ""
     },
     social: {
       linkedin: "",
       github: "",
-      portfolio: ""
+      portfolio: "",
+      personalWebsite: ""
     },
     experience: [],
     education: [],
@@ -28,8 +155,23 @@
       openToRemote: true,
       preferredLocations: [],
       jobTitles: [],
-      willingToRelocate: false
+      willingToRelocate: false,
+      preferredJobRole: "",
+      currentLocation: "",
+      preferredWorkMode: "",
+      preferredShift: "",
+      willingToWorkNightShifts: false,
+      willingToTravel: false,
+      interviewAvailability: ""
     },
+    address: { ...EMPTY_ADDRESS },
+    professional: { ...EMPTY_PROFESSIONAL },
+    compensation: { ...EMPTY_COMPENSATION },
+    educationSummary: { ...EMPTY_EDUCATION_SUMMARY },
+    technicalSkills: structuredClone(EMPTY_TECHNICAL_SKILLS),
+    workAuthorizationDetails: { ...EMPTY_WORK_AUTHORIZATION_DETAILS },
+    hrQuestions: { ...EMPTY_HR_QUESTIONS },
+    documents: { ...EMPTY_DOCUMENTS },
     updatedAt: ""
   };
   var DEFAULT_PROFILE = EMPTY_PROFILE;
@@ -62,14 +204,18 @@
     }
     const obj = raw;
     const base = structuredClone(DEFAULT_PROFILE);
-    const pickStr = (rec, key, fallback, label) => {
+    const pickStr = (rec, key, fallback, label, optional = false) => {
       if (typeof rec[key] === "string") return rec[key];
-      issues.push(`Repaired invalid/missing '${label}'.`);
+      if (!optional || rec[key] !== void 0) {
+        issues.push(`Repaired invalid/missing '${label}'.`);
+      }
       return fallback;
     };
-    const pickBool = (rec, key, fallback, label) => {
+    const pickBool = (rec, key, fallback, label, optional = false) => {
       if (typeof rec[key] === "boolean") return rec[key];
-      issues.push(`Repaired invalid/missing '${label}'.`);
+      if (!optional || rec[key] !== void 0) {
+        issues.push(`Repaired invalid/missing '${label}'.`);
+      }
       return fallback;
     };
     const normalizeStringList = (val) => Array.from(
@@ -77,6 +223,23 @@
         (Array.isArray(val) ? val : []).filter((s) => typeof s === "string").map((s) => s.trim()).filter(Boolean)
       )
     );
+    const sanitizeSocialUrl = (val, fallback, label, optional = false) => {
+      if (typeof val !== "string") {
+        if (!optional || val !== void 0) {
+          issues.push(`Repaired invalid '${label}'.`);
+        }
+        return fallback;
+      }
+      const trimmed = val.trim();
+      if (!trimmed) return "";
+      const safe = toSafeHttpUrl(trimmed);
+      if (safe) return safe;
+      if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+        issues.push(`Removed unsafe URL protocol from ${label}.`);
+        return "";
+      }
+      return trimmed;
+    };
     let personal = base.personal;
     if (!obj.personal || typeof obj.personal !== "object" || Array.isArray(obj.personal)) {
       issues.push("Missing or invalid personal section; restored default.");
@@ -84,7 +247,9 @@
       const rawP = obj.personal;
       personal = {
         firstName: pickStr(rawP, "firstName", base.personal.firstName, "personal.firstName"),
+        middleName: pickStr(rawP, "middleName", base.personal.middleName ?? "", "personal.middleName", true),
         lastName: pickStr(rawP, "lastName", base.personal.lastName, "personal.lastName"),
+        fullName: pickStr(rawP, "fullName", base.personal.fullName ?? "", "personal.fullName", true),
         professionalTitle: pickStr(
           rawP,
           "professionalTitle",
@@ -93,8 +258,13 @@
         ),
         email: pickStr(rawP, "email", base.personal.email, "personal.email"),
         phone: pickStr(rawP, "phone", base.personal.phone, "personal.phone"),
+        countryCode: pickStr(rawP, "countryCode", base.personal.countryCode ?? "", "personal.countryCode", true),
         location: pickStr(rawP, "location", base.personal.location, "personal.location"),
-        bio: pickStr(rawP, "bio", base.personal.bio, "personal.bio")
+        bio: pickStr(rawP, "bio", base.personal.bio, "personal.bio"),
+        dateOfBirth: pickStr(rawP, "dateOfBirth", base.personal.dateOfBirth ?? "", "personal.dateOfBirth", true),
+        gender: pickStr(rawP, "gender", base.personal.gender ?? "", "personal.gender", true),
+        nationality: pickStr(rawP, "nationality", base.personal.nationality ?? "", "personal.nationality", true),
+        maritalStatus: pickStr(rawP, "maritalStatus", base.personal.maritalStatus ?? "", "personal.maritalStatus", true)
       };
     }
     let social = base.social;
@@ -102,25 +272,16 @@
       issues.push("Missing social links section; restored default.");
     } else {
       const rawS = obj.social;
-      const sanitizeSocialUrl = (val, fallback, label) => {
-        if (typeof val !== "string") {
-          issues.push(`Repaired invalid '${label}'.`);
-          return fallback;
-        }
-        const trimmed = val.trim();
-        if (!trimmed) return "";
-        const safe = toSafeHttpUrl(trimmed);
-        if (safe) return safe;
-        if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
-          issues.push(`Removed unsafe URL protocol from ${label}.`);
-          return "";
-        }
-        return trimmed;
-      };
       social = {
         linkedin: sanitizeSocialUrl(rawS.linkedin, base.social.linkedin, "social.linkedin"),
         github: sanitizeSocialUrl(rawS.github, base.social.github, "social.github"),
-        portfolio: sanitizeSocialUrl(rawS.portfolio, base.social.portfolio, "social.portfolio")
+        portfolio: sanitizeSocialUrl(rawS.portfolio, base.social.portfolio, "social.portfolio"),
+        personalWebsite: sanitizeSocialUrl(
+          rawS.personalWebsite,
+          base.social.personalWebsite ?? "",
+          "social.personalWebsite",
+          true
+        )
       };
     }
     let experience = base.experience;
@@ -189,7 +350,13 @@
           startDate: pickStr(eduObj, "startDate", "", `education[${idx}].startDate`),
           endDate: pickStr(eduObj, "endDate", "", `education[${idx}].endDate`),
           current: Boolean(eduObj.current),
-          grade: typeof eduObj.grade === "string" ? eduObj.grade : ""
+          grade: typeof eduObj.grade === "string" ? eduObj.grade : "",
+          collegeName: typeof eduObj.collegeName === "string" ? eduObj.collegeName : "",
+          universityName: typeof eduObj.universityName === "string" ? eduObj.universityName : "",
+          specialization: typeof eduObj.specialization === "string" ? eduObj.specialization : "",
+          educationLevel: typeof eduObj.educationLevel === "string" ? eduObj.educationLevel : "",
+          cgpa: typeof eduObj.cgpa === "string" ? eduObj.cgpa : "",
+          percentage: typeof eduObj.percentage === "string" ? eduObj.percentage : ""
         };
       });
     }
@@ -204,6 +371,8 @@
       issues.push("Application preferences missing; initialized with defaults.");
     } else {
       const rawPref = obj.preferences;
+      const rawWorkMode = rawPref.preferredWorkMode;
+      const validWorkMode = rawWorkMode === "Remote" || rawWorkMode === "Hybrid" || rawWorkMode === "On-site" || rawWorkMode === "Flexible" || rawWorkMode === "" ? rawWorkMode : "";
       preferences = {
         workAuthorization: pickStr(
           rawPref,
@@ -243,9 +412,194 @@
           "willingToRelocate",
           base.preferences.willingToRelocate,
           "preferences.willingToRelocate"
+        ),
+        preferredJobRole: pickStr(rawPref, "preferredJobRole", "", "preferences.preferredJobRole", true),
+        currentLocation: pickStr(rawPref, "currentLocation", "", "preferences.currentLocation", true),
+        preferredWorkMode: validWorkMode,
+        preferredShift: pickStr(rawPref, "preferredShift", "", "preferences.preferredShift", true),
+        willingToWorkNightShifts: pickBool(
+          rawPref,
+          "willingToWorkNightShifts",
+          false,
+          "preferences.willingToWorkNightShifts",
+          true
+        ),
+        willingToTravel: pickBool(rawPref, "willingToTravel", false, "preferences.willingToTravel", true),
+        interviewAvailability: pickStr(
+          rawPref,
+          "interviewAvailability",
+          "",
+          "preferences.interviewAvailability",
+          true
         )
       };
     }
+    const sanitizeSectionObject = (sectionKey, defaults, mapper) => {
+      const rawSec = obj[sectionKey];
+      if (rawSec === void 0) return structuredClone(defaults);
+      if (!rawSec || typeof rawSec !== "object" || Array.isArray(rawSec)) {
+        issues.push(`Invalid '${sectionKey}' section; restored defaults.`);
+        return structuredClone(defaults);
+      }
+      return mapper(rawSec, structuredClone(defaults));
+    };
+    const address = sanitizeSectionObject(
+      "address",
+      base.address,
+      (r, d) => ({
+        currentAddress: pickStr(r, "currentAddress", d.currentAddress, "address.currentAddress", true),
+        permanentAddress: pickStr(r, "permanentAddress", d.permanentAddress, "address.permanentAddress", true),
+        houseNumber: pickStr(r, "houseNumber", d.houseNumber, "address.houseNumber", true),
+        streetName: pickStr(r, "streetName", d.streetName, "address.streetName", true),
+        city: pickStr(r, "city", d.city, "address.city", true),
+        state: pickStr(r, "state", d.state, "address.state", true),
+        country: pickStr(r, "country", d.country, "address.country", true),
+        pinCode: pickStr(r, "pinCode", d.pinCode, "address.pinCode", true),
+        sameAsPermanent: pickBool(r, "sameAsPermanent", d.sameAsPermanent, "address.sameAsPermanent", true)
+      })
+    );
+    const professional = sanitizeSectionObject(
+      "professional",
+      base.professional,
+      (r, d) => ({
+        currentCompany: pickStr(r, "currentCompany", d.currentCompany, "professional.currentCompany", true),
+        currentJobTitle: pickStr(r, "currentJobTitle", d.currentJobTitle, "professional.currentJobTitle", true),
+        currentDesignation: pickStr(r, "currentDesignation", d.currentDesignation, "professional.currentDesignation", true),
+        currentEmploymentStatus: pickStr(r, "currentEmploymentStatus", d.currentEmploymentStatus, "professional.currentEmploymentStatus", true),
+        totalExperience: pickStr(r, "totalExperience", d.totalExperience, "professional.totalExperience", true),
+        relevantExperience: pickStr(r, "relevantExperience", d.relevantExperience, "professional.relevantExperience", true),
+        experienceYears: pickStr(r, "experienceYears", d.experienceYears, "professional.experienceYears", true),
+        experienceMonths: pickStr(r, "experienceMonths", d.experienceMonths, "professional.experienceMonths", true),
+        internshipExperience: pickStr(r, "internshipExperience", d.internshipExperience, "professional.internshipExperience", true),
+        previousCompany: pickStr(r, "previousCompany", d.previousCompany, "professional.previousCompany", true),
+        previousJobTitle: pickStr(r, "previousJobTitle", d.previousJobTitle, "professional.previousJobTitle", true),
+        previousEmploymentDescription: pickStr(r, "previousEmploymentDescription", d.previousEmploymentDescription, "professional.previousEmploymentDescription", true),
+        noticePeriod: pickStr(r, "noticePeriod", d.noticePeriod, "professional.noticePeriod", true),
+        noticePeriodDays: pickStr(r, "noticePeriodDays", d.noticePeriodDays, "professional.noticePeriodDays", true),
+        servingNoticePeriod: pickBool(r, "servingNoticePeriod", d.servingNoticePeriod, "professional.servingNoticePeriod", true),
+        availableToJoin: pickStr(r, "availableToJoin", d.availableToJoin, "professional.availableToJoin", true),
+        immediateJoiner: pickBool(r, "immediateJoiner", d.immediateJoiner, "professional.immediateJoiner", true),
+        expectedJoiningDate: pickStr(r, "expectedJoiningDate", d.expectedJoiningDate, "professional.expectedJoiningDate", true),
+        lastWorkingDate: pickStr(r, "lastWorkingDate", d.lastWorkingDate, "professional.lastWorkingDate", true)
+      })
+    );
+    const compensation = sanitizeSectionObject(
+      "compensation",
+      base.compensation,
+      (r, d) => ({
+        currentSalary: pickStr(r, "currentSalary", d.currentSalary, "compensation.currentSalary", true),
+        currentCtc: pickStr(r, "currentCtc", d.currentCtc, "compensation.currentCtc", true),
+        currentAnnualCtc: pickStr(r, "currentAnnualCtc", d.currentAnnualCtc, "compensation.currentAnnualCtc", true),
+        currentMonthlySalary: pickStr(r, "currentMonthlySalary", d.currentMonthlySalary, "compensation.currentMonthlySalary", true),
+        expectedSalary: pickStr(r, "expectedSalary", d.expectedSalary, "compensation.expectedSalary", true),
+        expectedCtc: pickStr(r, "expectedCtc", d.expectedCtc, "compensation.expectedCtc", true),
+        expectedAnnualCtc: pickStr(r, "expectedAnnualCtc", d.expectedAnnualCtc, "compensation.expectedAnnualCtc", true),
+        expectedMonthlySalary: pickStr(r, "expectedMonthlySalary", d.expectedMonthlySalary, "compensation.expectedMonthlySalary", true),
+        salaryCurrency: pickStr(r, "salaryCurrency", d.salaryCurrency, "compensation.salaryCurrency", true),
+        salaryNegotiable: pickBool(r, "salaryNegotiable", d.salaryNegotiable, "compensation.salaryNegotiable", true)
+      })
+    );
+    const educationSummary = sanitizeSectionObject(
+      "educationSummary",
+      base.educationSummary,
+      (r, d) => ({
+        highestQualification: pickStr(r, "highestQualification", d.highestQualification, "educationSummary.highestQualification", true),
+        degree: pickStr(r, "degree", d.degree, "educationSummary.degree", true),
+        educationLevel: pickStr(r, "educationLevel", d.educationLevel, "educationSummary.educationLevel", true),
+        fieldOfStudy: pickStr(r, "fieldOfStudy", d.fieldOfStudy, "educationSummary.fieldOfStudy", true),
+        specialization: pickStr(r, "specialization", d.specialization, "educationSummary.specialization", true),
+        collegeName: pickStr(r, "collegeName", d.collegeName, "educationSummary.collegeName", true),
+        universityName: pickStr(r, "universityName", d.universityName, "educationSummary.universityName", true),
+        institutionName: pickStr(r, "institutionName", d.institutionName, "educationSummary.institutionName", true),
+        graduationYear: pickStr(r, "graduationYear", d.graduationYear, "educationSummary.graduationYear", true),
+        yearOfPassing: pickStr(r, "yearOfPassing", d.yearOfPassing, "educationSummary.yearOfPassing", true),
+        educationStartYear: pickStr(r, "educationStartYear", d.educationStartYear, "educationSummary.educationStartYear", true),
+        educationEndYear: pickStr(r, "educationEndYear", d.educationEndYear, "educationSummary.educationEndYear", true),
+        cgpa: pickStr(r, "cgpa", d.cgpa, "educationSummary.cgpa", true),
+        percentage: pickStr(r, "percentage", d.percentage, "educationSummary.percentage", true),
+        academicProjects: pickStr(r, "academicProjects", d.academicProjects, "educationSummary.academicProjects", true),
+        certifications: pickStr(r, "certifications", d.certifications, "educationSummary.certifications", true)
+      })
+    );
+    const technicalSkills = sanitizeSectionObject(
+      "technicalSkills",
+      base.technicalSkills,
+      (r, d) => ({
+        technicalSkills: normalizeStringList(r.technicalSkills),
+        primarySkills: normalizeStringList(r.primarySkills),
+        secondarySkills: normalizeStringList(r.secondarySkills),
+        programmingLanguages: normalizeStringList(r.programmingLanguages),
+        frameworks: normalizeStringList(r.frameworks),
+        testingTools: normalizeStringList(r.testingTools),
+        automationTestingTools: normalizeStringList(r.automationTestingTools),
+        apiTestingTools: normalizeStringList(r.apiTestingTools),
+        databaseSkills: normalizeStringList(r.databaseSkills),
+        toolsAndTechnologies: normalizeStringList(r.toolsAndTechnologies),
+        manualTestingExperience: pickStr(r, "manualTestingExperience", d.manualTestingExperience, "technicalSkills.manualTestingExperience", true),
+        automationTestingExperience: pickStr(r, "automationTestingExperience", d.automationTestingExperience, "technicalSkills.automationTestingExperience", true),
+        apiTestingExperience: pickStr(r, "apiTestingExperience", d.apiTestingExperience, "technicalSkills.apiTestingExperience", true),
+        seleniumExperience: pickStr(r, "seleniumExperience", d.seleniumExperience, "technicalSkills.seleniumExperience", true),
+        playwrightExperience: pickStr(r, "playwrightExperience", d.playwrightExperience, "technicalSkills.playwrightExperience", true),
+        cypressExperience: pickStr(r, "cypressExperience", d.cypressExperience, "technicalSkills.cypressExperience", true),
+        sqlExperience: pickStr(r, "sqlExperience", d.sqlExperience, "technicalSkills.sqlExperience", true),
+        skillSummary: pickStr(r, "skillSummary", d.skillSummary, "technicalSkills.skillSummary", true)
+      })
+    );
+    const workAuthorizationDetails = sanitizeSectionObject(
+      "workAuthorizationDetails",
+      base.workAuthorizationDetails,
+      (r, d) => ({
+        authorizedToWork: pickBool(r, "authorizedToWork", d.authorizedToWork, "workAuthorizationDetails.authorizedToWork", true),
+        workAuthorizationStatus: pickStr(r, "workAuthorizationStatus", d.workAuthorizationStatus, "workAuthorizationDetails.workAuthorizationStatus", true),
+        visaStatus: pickStr(r, "visaStatus", d.visaStatus, "workAuthorizationDetails.visaStatus", true),
+        requireVisaSponsorship: pickBool(r, "requireVisaSponsorship", d.requireVisaSponsorship, "workAuthorizationDetails.requireVisaSponsorship", true),
+        validPassport: pickBool(r, "validPassport", d.validPassport, "workAuthorizationDetails.validPassport", true),
+        willingToUndergoBackgroundVerification: pickBool(
+          r,
+          "willingToUndergoBackgroundVerification",
+          d.willingToUndergoBackgroundVerification,
+          "workAuthorizationDetails.willingToUndergoBackgroundVerification",
+          true
+        )
+      })
+    );
+    const hrQuestions = sanitizeSectionObject(
+      "hrQuestions",
+      base.hrQuestions,
+      (r, d) => ({
+        tellMeAboutYourself: pickStr(r, "tellMeAboutYourself", d.tellMeAboutYourself, "hrQuestions.tellMeAboutYourself", true),
+        professionalSummary: pickStr(r, "professionalSummary", d.professionalSummary, "hrQuestions.professionalSummary", true),
+        careerObjective: pickStr(r, "careerObjective", d.careerObjective, "hrQuestions.careerObjective", true),
+        whyShouldWeHireYou: pickStr(r, "whyShouldWeHireYou", d.whyShouldWeHireYou, "hrQuestions.whyShouldWeHireYou", true),
+        whyInterestedInRole: pickStr(r, "whyInterestedInRole", d.whyInterestedInRole, "hrQuestions.whyInterestedInRole", true),
+        whyJoinCompany: pickStr(r, "whyJoinCompany", d.whyJoinCompany, "hrQuestions.whyJoinCompany", true),
+        whyLookingForChange: pickStr(r, "whyLookingForChange", d.whyLookingForChange, "hrQuestions.whyLookingForChange", true),
+        strengths: pickStr(r, "strengths", d.strengths, "hrQuestions.strengths", true),
+        weaknesses: pickStr(r, "weaknesses", d.weaknesses, "hrQuestions.weaknesses", true),
+        careerGoals: pickStr(r, "careerGoals", d.careerGoals, "hrQuestions.careerGoals", true),
+        greatestAchievement: pickStr(r, "greatestAchievement", d.greatestAchievement, "hrQuestions.greatestAchievement", true),
+        relevantProjectExperience: pickStr(r, "relevantProjectExperience", d.relevantProjectExperience, "hrQuestions.relevantProjectExperience", true),
+        problemSolvingExperience: pickStr(r, "problemSolvingExperience", d.problemSolvingExperience, "hrQuestions.problemSolvingExperience", true),
+        additionalInformation: pickStr(r, "additionalInformation", d.additionalInformation, "hrQuestions.additionalInformation", true),
+        coverLetter: pickStr(r, "coverLetter", d.coverLetter, "hrQuestions.coverLetter", true),
+        recruiterMessage: pickStr(r, "recruiterMessage", d.recruiterMessage, "hrQuestions.recruiterMessage", true)
+      })
+    );
+    const documents = sanitizeSectionObject(
+      "documents",
+      base.documents,
+      (r, d) => ({
+        resume: pickStr(r, "resume", d.resume, "documents.resume", true),
+        coverLetter: pickStr(r, "coverLetter", d.coverLetter, "documents.coverLetter", true),
+        profilePhoto: pickStr(r, "profilePhoto", d.profilePhoto, "documents.profilePhoto", true),
+        portfolio: pickStr(r, "portfolio", d.portfolio, "documents.portfolio", true),
+        certificates: pickStr(r, "certificates", d.certificates, "documents.certificates", true),
+        academicTranscript: pickStr(r, "academicTranscript", d.academicTranscript, "documents.academicTranscript", true),
+        experienceLetter: pickStr(r, "experienceLetter", d.experienceLetter, "documents.experienceLetter", true),
+        payslip: pickStr(r, "payslip", d.payslip, "documents.payslip", true),
+        otherDocuments: pickStr(r, "otherDocuments", d.otherDocuments, "documents.otherDocuments", true)
+      })
+    );
     let updatedAt;
     if (obj.updatedAt === "") {
       updatedAt = "";
@@ -266,6 +620,14 @@
         education,
         skills,
         preferences,
+        address,
+        professional,
+        compensation,
+        educationSummary,
+        technicalSkills,
+        workAuthorizationDetails,
+        hrQuestions,
+        documents,
         updatedAt
       }
     };
@@ -298,7 +660,8 @@
   var DEFAULT_EXTENSION_SETTINGS = {
     showFloatingButton: true,
     autoDetect: true,
-    confirmBeforeFill: true
+    confirmBeforeFill: true,
+    allowPersonalDemographics: false
   };
   function normalizeExtensionSettings(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -309,6 +672,7 @@
       showFloatingButton: typeof obj.showFloatingButton === "boolean" ? obj.showFloatingButton : DEFAULT_EXTENSION_SETTINGS.showFloatingButton,
       autoDetect: typeof obj.autoDetect === "boolean" ? obj.autoDetect : DEFAULT_EXTENSION_SETTINGS.autoDetect,
       confirmBeforeFill: typeof obj.confirmBeforeFill === "boolean" ? obj.confirmBeforeFill : DEFAULT_EXTENSION_SETTINGS.confirmBeforeFill,
+      allowPersonalDemographics: typeof obj.allowPersonalDemographics === "boolean" ? obj.allowPersonalDemographics : DEFAULT_EXTENSION_SETTINGS.allowPersonalDemographics,
       updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : void 0
     };
   }
@@ -364,6 +728,9 @@
     const sanitized = sanitizeProfileData(raw);
     return { valid: true, profile: sanitized.profile };
   }
+  function hasCandidateIdentity(profile) {
+    return profile.personal.firstName.trim().length > 0 && profile.personal.email.trim().length > 0;
+  }
   var EventLogQueue = class {
     constructor(onChange) {
       this.events = [];
@@ -386,6 +753,9 @@
       }
     }
     push(entry) {
+      if (entry.id && this.events.some((existing) => existing.id === entry.id)) {
+        return;
+      }
       this.events.unshift(entry);
       if (this.events.length > MAX_EVENT_LOGS) {
         this.events.length = MAX_EVENT_LOGS;
@@ -434,7 +804,7 @@
         ...check.profile,
         updatedAt: check.profile.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
       };
-      const hasIdentity = updatedProfile.personal.firstName.trim().length > 0 && updatedProfile.personal.email.trim().length > 0;
+      const hasIdentity = hasCandidateIdentity(updatedProfile);
       try {
         await storage.set({
           [EXTERNAL_STORAGE_PROFILE_KEY]: updatedProfile,
@@ -638,6 +1008,34 @@
         const settings = normalizeExtensionSettings(res?.[EXTERNAL_SETTINGS_KEY]);
         return { type: "GET_SETTINGS_RES", payload: settings };
       }
+      case "SAVE_PROFILE": {
+        if (sender.tab) {
+          return {
+            type: "SAVE_PROFILE_RES",
+            payload: {
+              success: false,
+              reason: "SAVE_PROFILE is restricted to extension pages."
+            }
+          };
+        }
+        const sanitized = sanitizeProfileData(message.payload);
+        const profileToSave = {
+          ...sanitized.profile,
+          updatedAt: sanitized.profile.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+        };
+        const items = {
+          [ROUTER_PROFILE_KEY]: profileToSave,
+          [EXTERNAL_SETUP_COMPLETED_KEY]: hasCandidateIdentity(profileToSave)
+        };
+        await deps.writeStorage(items);
+        return {
+          type: "SAVE_PROFILE_RES",
+          payload: {
+            success: true,
+            updatedAt: profileToSave.updatedAt
+          }
+        };
+      }
       case "TRIGGER_AUTOFILL":
       case "UNDO_AUTOFILL":
       case "FILL_SINGLE_FIELD":
@@ -766,19 +1164,25 @@
     "EVENT_LOG",
     "GET_EVENT_LOG",
     "SETTINGS_SYNC_PUSH",
-    "PROFILE_SYNC_PUSH"
+    "PROFILE_SYNC_PUSH",
+    "SAVE_PROFILE"
   ]);
   var tabPageInfo = /* @__PURE__ */ new Map();
   var eventLogQueue = new EventLogQueue((events) => {
     void writeExtensionStorage({ [EXTERNAL_EVENT_LOGS_KEY]: events }).catch(() => {
     });
   });
-  var eventLogHydrated = false;
+  var eventLogHydrationPromise = null;
   async function ensureEventLogHydrated() {
-    if (eventLogHydrated) return;
-    eventLogHydrated = true;
-    const data = await readExtensionStorage(EXTERNAL_EVENT_LOGS_KEY);
-    eventLogQueue.hydrate(data?.[EXTERNAL_EVENT_LOGS_KEY]);
+    if (!eventLogHydrationPromise) {
+      eventLogHydrationPromise = (async () => {
+        const data = await readExtensionStorage(EXTERNAL_EVENT_LOGS_KEY);
+        eventLogQueue.hydrate(data?.[EXTERNAL_EVENT_LOGS_KEY]);
+      })().catch(() => {
+        eventLogHydrationPromise = null;
+      });
+    }
+    await eventLogHydrationPromise;
   }
   function writeExtensionStorage(items) {
     return new Promise((resolve, reject) => {

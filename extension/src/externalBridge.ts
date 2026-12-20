@@ -32,6 +32,7 @@ export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
   showFloatingButton: true,
   autoDetect: true,
   confirmBeforeFill: true,
+  allowPersonalDemographics: false,
 };
 
 export function normalizeExtensionSettings(raw: unknown): ExtensionSettings {
@@ -52,6 +53,10 @@ export function normalizeExtensionSettings(raw: unknown): ExtensionSettings {
       typeof obj.confirmBeforeFill === "boolean"
         ? obj.confirmBeforeFill
         : DEFAULT_EXTENSION_SETTINGS.confirmBeforeFill,
+    allowPersonalDemographics:
+      typeof obj.allowPersonalDemographics === "boolean"
+        ? obj.allowPersonalDemographics
+        : DEFAULT_EXTENSION_SETTINGS.allowPersonalDemographics,
     updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : undefined,
   };
 }
@@ -146,6 +151,13 @@ export function validateSyncedProfilePayload(
   return { valid: true, profile: sanitized.profile };
 }
 
+export function hasCandidateIdentity(profile: CandidateProfile): boolean {
+  return (
+    profile.personal.firstName.trim().length > 0 &&
+    profile.personal.email.trim().length > 0
+  );
+}
+
 export class EventLogQueue {
   private events: AutofillEventLog[] = [];
   private onChange?: (events: AutofillEventLog[]) => void;
@@ -172,6 +184,9 @@ export class EventLogQueue {
   }
 
   push(entry: AutofillEventLog): void {
+    if (entry.id && this.events.some((existing) => existing.id === entry.id)) {
+      return;
+    }
     this.events.unshift(entry);
     if (this.events.length > MAX_EVENT_LOGS) {
       this.events.length = MAX_EVENT_LOGS;
@@ -234,9 +249,7 @@ export async function handleExternalBridgeMessage(
       updatedAt: check.profile.updatedAt || new Date().toISOString(),
     };
 
-    const hasIdentity =
-      updatedProfile.personal.firstName.trim().length > 0 &&
-      updatedProfile.personal.email.trim().length > 0;
+    const hasIdentity = hasCandidateIdentity(updatedProfile);
 
     try {
       await storage.set({

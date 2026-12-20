@@ -29,6 +29,12 @@ const BLANK_EDU: Omit<Education, "id"> = {
   endDate: "",
   current: false,
   grade: "",
+  collegeName: "",
+  universityName: "",
+  specialization: "",
+  educationLevel: "",
+  cgpa: "",
+  percentage: "",
 };
 
 export function EducationManager({ education, onChange }: EducationManagerProps) {
@@ -118,6 +124,48 @@ export function EducationManager({ education, onChange }: EducationManagerProps)
                     onChange={(e) => setDraft({ ...draft, fieldOfStudy: e.target.value })}
                     error={!!errors.fieldOfStudy}
                     placeholder="Computer Science and Engineering"
+                  />
+                </FormField>
+                <FormField label="Specialization">
+                  <Input
+                    value={draft.specialization ?? ""}
+                    onChange={(e) => setDraft({ ...draft, specialization: e.target.value })}
+                    placeholder="e.g. Software Testing / AI"
+                  />
+                </FormField>
+                <FormField label="Education Level">
+                  <Input
+                    value={draft.educationLevel ?? ""}
+                    onChange={(e) => setDraft({ ...draft, educationLevel: e.target.value })}
+                    placeholder="e.g. Bachelor's / Master's"
+                  />
+                </FormField>
+                <FormField label="College Name">
+                  <Input
+                    value={draft.collegeName ?? ""}
+                    onChange={(e) => setDraft({ ...draft, collegeName: e.target.value })}
+                    placeholder="College name"
+                  />
+                </FormField>
+                <FormField label="University Name">
+                  <Input
+                    value={draft.universityName ?? ""}
+                    onChange={(e) => setDraft({ ...draft, universityName: e.target.value })}
+                    placeholder="University name"
+                  />
+                </FormField>
+                <FormField label="CGPA">
+                  <Input
+                    value={draft.cgpa ?? ""}
+                    onChange={(e) => setDraft({ ...draft, cgpa: e.target.value })}
+                    placeholder="e.g. 8.5"
+                  />
+                </FormField>
+                <FormField label="Percentage (%)">
+                  <Input
+                    value={draft.percentage ?? ""}
+                    onChange={(e) => setDraft({ ...draft, percentage: e.target.value })}
+                    placeholder="e.g. 82.5"
                   />
                 </FormField>
                 <FormField label="Start Date" error={errors.startDate} required>

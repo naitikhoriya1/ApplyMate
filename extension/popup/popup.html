@@ -934,6 +934,10 @@
           </div>
           <span class="completion-pct" id="completion-pct">—%</span>
         </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px;font-size:10px;color:var(--fg-3);">
+          <span id="completion-missing">Checking recommended fields…</span>
+          <button type="button" id="open-options-btn" style="background:none;border:none;color:var(--blue);font-weight:700;font-size:10px;cursor:pointer;">Edit Extension Profile →</button>
+        </div>
       </div>
 
       <!-- Quick actions -->
@@ -1039,6 +1043,11 @@
             </div>
           </div>
 
+          <div id="extended-summary-row" style="display:flex;justify-content:space-between;font-size:10px;color:var(--fg-3);margin:4px 0 6px;padding:4px 8px;background:var(--bg-2);border-radius:7px;border:1px solid var(--border);">
+            <span>Not matched: <strong id="stat-unmatched">0</strong></span>
+            <span>Unavailable data: <strong id="stat-unavailable">0</strong></span>
+          </div>
+
           <div class="manual-banner hidden" id="manual-banner">
             <span id="manual-banner-text">0 fields require manual attention</span>
           </div>
@@ -1053,6 +1062,7 @@
           </div>
 
           <div class="review-list" id="review-list"></div>
+          <div id="unmatched-list" style="margin-top:6px;"></div>
         </div>
       </div>
 

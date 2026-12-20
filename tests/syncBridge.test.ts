@@ -590,6 +590,16 @@ test("EventLogQueue hydrates persisted events without duplicates and clears setu
     success: true,
     message: "Undid 4 fields",
   });
+  queue.push({
+    id: "evt-new-2",
+    eventType: "undo",
+    tabHost: "jobs.lever.co",
+    timestamp: "2026-12-15T10:05:01.000Z",
+    fieldsFilledCount: 4,
+    detectedFieldsCount: 4,
+    success: true,
+    message: "Duplicate push ignored",
+  });
   assert.equal(queue.size(), 2);
   assert.deepEqual(persistedSnapshots, [2]);
 

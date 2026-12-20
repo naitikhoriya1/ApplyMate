@@ -293,7 +293,7 @@
         name: 0.88,
         id: 0.84
       },
-      blocklist: /\b(first|last|given|family|sur|company|employer|org|organization|school|university|college|user|nick|project|file|city|country|state|street|bank|card|account|mother|father|spouse|emergency|reference)\s*name\b|\busername\b/i
+      blocklist: /\b(first|middle|last|given|family|sur|company|employer|org|organization|school|university|college|user|nick|project|file|city|country|state|street|bank|card|account|mother|father|spouse|emergency|reference)\s*name\b|\busername\b/i
     },
     // ── 10. Current Location ────────────────────────────────────────────────
     {
@@ -314,7 +314,7 @@
         name: 0.84,
         id: 0.78
       },
-      blocklist: /\b(city|state|country|zip|pin|postal)\b/i
+      blocklist: /\b(city|state|country|zip|pin|postal|preferred|address|permanent|street|house)\b/i
     },
     // ── 11. City ────────────────────────────────────────────────────────────
     {
@@ -363,10 +363,10 @@
       priority: 7,
       patterns: {
         autocomplete: /^country(-name)?$/,
-        label: /\b(country|nationality|nation)\b/i,
-        placeholder: /\b(country|nationality)\b/i,
-        name: /\b(country|nationality)\b/i,
-        id: /\b(country|nationality)\b/i
+        label: /\b(country|nation)\b/i,
+        placeholder: /\b(country)\b/i,
+        name: /\b(country)\b/i,
+        id: /\b(country)\b/i
       },
       weights: {
         autocomplete: 0.95,
@@ -374,7 +374,8 @@
         placeholder: 0.9,
         name: 0.85,
         id: 0.8
-      }
+      },
+      blocklist: /\b(country\s*code|nationality)\b/i
     },
     // ── 14. Postal / Pin Code ───────────────────────────────────────────────
     {
@@ -462,11 +463,11 @@
       displayLabel: "Work Experience",
       priority: 9,
       patterns: {
-        label: /\b(work\s*experience|years\s*of\s*experience|total\s*experience|experience(\s*in\s*years|\s*level)?)\b/i,
-        placeholder: /\b(work\s*experience|years\s*of\s*experience|total\s*experience|experience(\s*in\s*years|\s*level)?)\b/i,
-        name: /\b(work\s*exp(erience)?|years\s*of\s*exp(erience)?|total\s*exp(erience)?|experience)\b/i,
+        label: /\b(work\s*experience|years\s*of\s*(work\s*)?experience|total\s*(work\s*)?experience|overall\s*experience|professional\s*experience|experience(\s*level)?)\b/i,
+        placeholder: /\b(work\s*experience|years\s*of\s*(work\s*)?experience|total\s*(work\s*)?experience|overall\s*experience|professional\s*experience|experience(\s*level)?)\b/i,
+        name: /\b(work\s*exp(erience)?|years\s*of\s*exp(erience)?|total\s*exp(erience)?|overall\s*exp(erience)?|experience)\b/i,
         id: /\b(work\s*exp(erience)?|years\s*of\s*exp(erience)?|experience)\b/i,
-        context: /\b(years\s*of\s*experience|relevant\s*experience)\b/i
+        context: /\b(years\s*of\s*experience)\b/i
       },
       weights: {
         label: 0.93,
@@ -474,22 +475,24 @@
         name: 0.86,
         id: 0.8,
         context: 0.6
-      }
+      },
+      blocklist: /\b(experience\s*in\s*years|exp\s*years|experience\s*years|years\s*exp|months|manual|automation|api|selenium|playwright|cypress|sql|relevant|internship|project|problem)\b/i,
+      fuzzyAliases: ["total work experience", "years of experience", "professional experience", "overall experience"]
     },
-    // ── 19. Bio / Summary / Cover Letter ────────────────────────────────────
+    // ── 19. Bio / Summary ───────────────────────────────────────────────────
     {
       type: "bio",
       displayLabel: "Bio / About Yourself",
       priority: 8,
       patterns: {
-        label: /\b(cover\s*letter|professional\s*summary|bio|about\s*(you(rself)?|me)|candidate\s*statement|self\s*introduction)\b/i,
-        placeholder: /\b(tell\s*us|about\s*you(rself)?|why\s*(you'?d|do\s*you)\s*(like\s*to\s*join|want\s*to\s*work)|cover\s*letter|professional\s*summary|bio|candidate\s*note|statement|introduce\s*yourself|describe\s*yourself|your\s*story)\b/i,
-        name: /\b(cover\s*letter|bio|summary|about\s*me|candidate\s*note|self\s*intro)\b/i,
-        id: /\b(cover\s*letter|bio|summary|about)\b/i
+        label: /\b(bio|about\s*(you(rself)?|me)|candidate\s*statement|self\s*introduction)\b/i,
+        placeholder: /\b(tell\s*us\s*(a\s*little\s*)?about\s*yourself|about\s*you(rself)?|bio|candidate\s*note|statement|your\s*story)\b/i,
+        name: /\b(bio|about\s*me|candidate\s*note|self\s*intro)\b/i,
+        id: /\b(bio|about)\b/i
       },
       weights: {
         label: 0.91,
-        placeholder: 0.92,
+        placeholder: 0.93,
         name: 0.85,
         id: 0.78
       }
@@ -604,29 +607,1003 @@
         placeholder: 0.92,
         name: 0.86,
         id: 0.8
-      }
+      },
+      blocklist: /\b(notice\s*period\s*(in\s*)?days|notice\s*days|serving\s*notice|expected\s*joining\s*date|last\s*working)\b/i
     },
     // ── 26. Expected Salary / CTC ───────────────────────────────────────────
     {
       type: "expectedSalary",
       displayLabel: "Expected Salary / CTC",
-      priority: 6,
+      priority: 8,
       patterns: {
-        label: /\b(expected\s*(salary|ctc)|desired\s*(salary|ctc)|salary\s*expectations?|current\s*ctc)\b/i,
-        placeholder: /\b(expected\s*(salary|ctc|compensation|pay)|desired\s*(salary|ctc|pay)|current\s*ctc|salary\s*expectations?)\b/i,
-        name: /\b(expected\s*(salary|ctc)|desired\s*(salary|ctc)|salary\s*expectation)\b/i,
-        id: /\b(expected\s*(salary|ctc)|salary)\b/i
+        label: /\b(expected\s*(salary|ctc|annual\s*ctc|compensation|package)|desired\s*(salary|ctc|compensation)|salary\s*expectations?|compensation\s*expectations?)\b/i,
+        placeholder: /\b(expected\s*(salary|ctc|annual\s*ctc|compensation|pay|package)|desired\s*(salary|ctc|pay|compensation)|salary\s*expectations?|expected\s*package)\b/i,
+        name: /\b(expected\s*(salary|ctc|annual\s*ctc)|desired\s*(salary|ctc)|salary\s*expectation)\b/i,
+        id: /\b(expected\s*(salary|ctc)|desired\s*salary)\b/i
       },
       weights: {
-        label: 0.9,
-        placeholder: 0.89,
-        name: 0.85,
-        id: 0.78
-      }
+        label: 0.92,
+        placeholder: 0.91,
+        name: 0.87,
+        id: 0.81
+      },
+      blocklist: /\b(current|monthly|currency|negotiable)\b/i,
+      fuzzyAliases: [
+        "expected ctc",
+        "desired salary",
+        "salary expectation",
+        "expected compensation",
+        "expected package",
+        "expected annual ctc"
+      ]
+    },
+    // ── 27. Extended Personal & Address Rules ───────────────────────────────
+    {
+      type: "middleName",
+      displayLabel: "Middle Name",
+      priority: 9,
+      patterns: {
+        autocomplete: /^additional-name$/,
+        label: /\b(middle\s*name|m\s*name)\b/i,
+        placeholder: /\b(middle\s*name)\b/i,
+        name: /\b(middle\s*name|mname)\b/i,
+        id: /\b(middle\s*name|mname)\b/i
+      },
+      weights: { autocomplete: 0.96, label: 0.94, placeholder: 0.93, name: 0.89, id: 0.84 }
+    },
+    {
+      type: "countryCode",
+      displayLabel: "Country Code",
+      priority: 9,
+      patterns: {
+        autocomplete: /^tel-country-code$/,
+        label: /\b(country\s*code|dial\s*code|isd\s*code|phone\s*code)\b/i,
+        placeholder: /\b(country\s*code|dial\s*code|\+\d{1,3})\b/i,
+        name: /\b(country\s*code|dial\s*code|isd)\b/i,
+        id: /\b(country\s*code|dial\s*code)\b/i
+      },
+      weights: { autocomplete: 0.95, label: 0.92, placeholder: 0.9, name: 0.86, id: 0.8 }
+    },
+    {
+      type: "dateOfBirth",
+      displayLabel: "Date of Birth",
+      priority: 9,
+      requiresPersonalDemographics: true,
+      patterns: {
+        autocomplete: /^bday$/,
+        label: /\b(date\s*of\s*birth|birth\s*date|dob)\b/i,
+        placeholder: /\b(date\s*of\s*birth|birth\s*date|dob)\b/i,
+        name: /\b(date\s*of\s*birth|birth\s*date|dob)\b/i,
+        id: /\b(date\s*of\s*birth|birth\s*date|dob)\b/i
+      },
+      weights: { autocomplete: 0.96, label: 0.94, placeholder: 0.92, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "gender",
+      displayLabel: "Gender",
+      priority: 9,
+      requiresPersonalDemographics: true,
+      patterns: {
+        autocomplete: /^sex$/,
+        label: /\b(gender|sex)\b/i,
+        placeholder: /\b(gender)\b/i,
+        name: /\b(gender)\b/i,
+        id: /\b(gender)\b/i
+      },
+      weights: { autocomplete: 0.94, label: 0.93, placeholder: 0.91, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "nationality",
+      displayLabel: "Nationality",
+      priority: 9,
+      requiresPersonalDemographics: true,
+      patterns: {
+        label: /\b(nationality|citizenship)\b/i,
+        placeholder: /\b(nationality|citizenship)\b/i,
+        name: /\b(nationality|citizenship)\b/i,
+        id: /\b(nationality|citizenship)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.92, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "maritalStatus",
+      displayLabel: "Marital Status",
+      priority: 9,
+      requiresPersonalDemographics: true,
+      patterns: {
+        label: /\b(marital\s*status)\b/i,
+        placeholder: /\b(marital\s*status)\b/i,
+        name: /\b(marital\s*status)\b/i,
+        id: /\b(marital\s*status)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.92, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "currentAddress",
+      displayLabel: "Current Address",
+      priority: 9,
+      patterns: {
+        label: /\b(current\s*address|present\s*address|residential\s*address|mailing\s*address|street\s*address)\b/i,
+        placeholder: /\b(current\s*address|present\s*address|residential\s*address)\b/i,
+        name: /\b(current\s*address|present\s*address|street\s*address)\b/i,
+        id: /\b(current\s*address|present\s*address)\b/i
+      },
+      weights: { label: 0.93, placeholder: 0.92, name: 0.88, id: 0.82 },
+      blocklist: /\b(permanent|same\s*as|email|ip)\b/i
+    },
+    {
+      type: "permanentAddress",
+      displayLabel: "Permanent Address",
+      priority: 9,
+      patterns: {
+        label: /\b(permanent\s*address|home\s*town\s*address)\b/i,
+        placeholder: /\b(permanent\s*address)\b/i,
+        name: /\b(permanent\s*address)\b/i,
+        id: /\b(permanent\s*address)\b/i
+      },
+      weights: { label: 0.93, placeholder: 0.92, name: 0.88, id: 0.82 },
+      blocklist: /\bsame\s*as\b/i
+    },
+    {
+      type: "houseNumber",
+      displayLabel: "House Number",
+      priority: 8,
+      patterns: {
+        label: /\b(house\s*(no|number)|flat\s*(no|number)|apartment|door\s*no)\b/i,
+        placeholder: /\b(house\s*(no|number)|flat\s*(no|number)|apt)\b/i,
+        name: /\b(house\s*(no|number)|flat\s*no)\b/i,
+        id: /\b(house\s*(no|number))\b/i
+      },
+      weights: { label: 0.91, placeholder: 0.9, name: 0.85, id: 0.8 }
+    },
+    {
+      type: "streetName",
+      displayLabel: "Street Name",
+      priority: 8,
+      patterns: {
+        label: /\b(street\s*name|street|locality|address\s*line\s*1)\b/i,
+        placeholder: /\b(street\s*name|street|locality)\b/i,
+        name: /\b(street\s*name|street|address\s*line\s*1)\b/i,
+        id: /\b(street\s*name|street)\b/i
+      },
+      weights: { label: 0.9, placeholder: 0.89, name: 0.84, id: 0.79 }
+    },
+    {
+      type: "sameAsPermanent",
+      displayLabel: "Same as Permanent Address",
+      priority: 9,
+      patterns: {
+        label: /\b(same\s*as\s*permanent(\s*address)?|same\s*as\s*current(\s*address)?)\b/i,
+        name: /\b(same\s*as\s*permanent)\b/i,
+        id: /\b(same\s*as\s*permanent)\b/i
+      },
+      weights: { label: 0.93, name: 0.88, id: 0.84 }
+    },
+    // ── 28. Extended Professional, Availability & Compensation Rules ─────────
+    {
+      type: "currentDesignation",
+      displayLabel: "Current Designation",
+      priority: 8,
+      patterns: {
+        label: /\b(current\s*designation|present\s*designation)\b/i,
+        placeholder: /\b(current\s*designation)\b/i,
+        name: /\b(current\s*designation|designation)\b/i,
+        id: /\b(current\s*designation)\b/i
+      },
+      weights: { label: 0.92, placeholder: 0.91, name: 0.86, id: 0.82 }
+    },
+    {
+      type: "currentEmploymentStatus",
+      displayLabel: "Current Employment Status",
+      priority: 8,
+      patterns: {
+        label: /\b(current\s*employment\s*status|employment\s*status|currently\s*employed|working\s*status)\b/i,
+        placeholder: /\b(employment\s*status|currently\s*employed)\b/i,
+        name: /\b(employment\s*status)\b/i,
+        id: /\b(employment\s*status)\b/i
+      },
+      weights: { label: 0.92, placeholder: 0.9, name: 0.86, id: 0.82 }
+    },
+    {
+      type: "relevantExperience",
+      displayLabel: "Relevant Experience",
+      priority: 10,
+      patterns: {
+        label: /\b(relevant(\s*work)?\s*experience|relevant\s*exp)\b/i,
+        placeholder: /\b(relevant(\s*work)?\s*experience)\b/i,
+        name: /\b(relevant\s*exp(erience)?)\b/i,
+        id: /\b(relevant\s*exp(erience)?)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.93, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "experienceYears",
+      displayLabel: "Experience (Years)",
+      priority: 10,
+      patterns: {
+        label: /\b(experience\s*in\s*years|total\s*experience\s*\(?years\)?|overall\s*experience\s*years)\b/i,
+        placeholder: /\b(experience\s*in\s*years)\b/i,
+        name: /\b(exp\s*years|experience\s*years|years\s*exp)\b/i,
+        id: /\b(exp\s*years|experience\s*years)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.92, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "experienceMonths",
+      displayLabel: "Experience (Months)",
+      priority: 10,
+      patterns: {
+        label: /\b(experience\s*in\s*months|additional\s*months|months\s*of\s*experience)\b/i,
+        name: /\b(exp\s*months|experience\s*months)\b/i,
+        id: /\b(exp\s*months|experience\s*months)\b/i
+      },
+      weights: { label: 0.93, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "internshipExperience",
+      displayLabel: "Internship Experience",
+      priority: 9,
+      patterns: {
+        label: /\b(internship\s*experience|internships?)\b/i,
+        placeholder: /\b(internship\s*experience)\b/i,
+        name: /\b(internship\s*exp(erience)?)\b/i,
+        id: /\b(internship\s*exp(erience)?)\b/i
+      },
+      weights: { label: 0.92, placeholder: 0.9, name: 0.86, id: 0.82 }
+    },
+    {
+      type: "previousJobTitle",
+      displayLabel: "Previous Job Title",
+      priority: 9,
+      patterns: {
+        label: /\b(previous|last|former|past)\s*(job\s*title|role|designation|position)\b/i,
+        placeholder: /\b(previous|last|former)\s*(job\s*title|role|designation)\b/i,
+        name: /\b(prev|previous|last)\s*(title|role|designation)\b/i,
+        id: /\b(prev|previous)\s*(title|role)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.92, name: 0.88, id: 0.82 }
+    },
+    {
+      type: "previousEmploymentDescription",
+      displayLabel: "Previous Employment Description",
+      priority: 9,
+      patterns: {
+        label: /\b(previous\s*employment\s*description|previous\s*role\s*(description|responsibilities))\b/i,
+        name: /\b(prev\s*job\s*desc|previous\s*description)\b/i
+      },
+      weights: { label: 0.92, name: 0.86 }
+    },
+    {
+      type: "noticePeriodDays",
+      displayLabel: "Notice Period (Days)",
+      priority: 9,
+      patterns: {
+        label: /\b(notice\s*period\s*(in\s*)?days|days\s*notice)\b/i,
+        placeholder: /\b(notice\s*period\s*(in\s*)?days)\b/i,
+        name: /\b(notice\s*days|notice\s*period\s*days)\b/i,
+        id: /\b(notice\s*days)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.92, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "servingNoticePeriod",
+      displayLabel: "Serving Notice Period",
+      priority: 9,
+      patterns: {
+        label: /\b(serving\s*notice(\s*period)?|currently\s*on\s*notice)\b/i,
+        name: /\b(serving\s*notice)\b/i,
+        id: /\b(serving\s*notice)\b/i
+      },
+      weights: { label: 0.93, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "availableToJoin",
+      displayLabel: "Available to Join",
+      priority: 8,
+      patterns: {
+        label: /\b(available\s*to\s*join|how\s*soon\s*can\s*you\s*join)\b/i,
+        name: /\b(available\s*to\s*join)\b/i
+      },
+      weights: { label: 0.91, name: 0.86 }
+    },
+    {
+      type: "immediateJoiner",
+      displayLabel: "Immediate Joiner",
+      priority: 9,
+      patterns: {
+        label: /\b(immediate\s*joiner|can\s*you\s*join\s*immediately|available\s*immediately)\b/i,
+        name: /\b(immediate\s*joiner)\b/i,
+        id: /\b(immediate\s*joiner)\b/i
+      },
+      weights: { label: 0.93, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "expectedJoiningDate",
+      displayLabel: "Expected Joining Date",
+      priority: 9,
+      patterns: {
+        label: /\b(expected\s*joining\s*date|earliest\s*start\s*date|available\s*start\s*date)\b/i,
+        name: /\b(expected\s*joining\s*date|start\s*date)\b/i,
+        id: /\b(expected\s*joining\s*date)\b/i
+      },
+      weights: { label: 0.93, name: 0.86, id: 0.84 }
+    },
+    {
+      type: "lastWorkingDate",
+      displayLabel: "Last Working Date",
+      priority: 9,
+      patterns: {
+        label: /\b(last\s*working\s*(day|date)|lwd)\b/i,
+        name: /\b(last\s*working\s*date|lwd)\b/i,
+        id: /\b(last\s*working\s*date|lwd)\b/i
+      },
+      weights: { label: 0.93, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "currentSalary",
+      displayLabel: "Current Salary",
+      priority: 9,
+      patterns: {
+        label: /\b(current\s*(salary|compensation|pay)|present\s*salary)\b/i,
+        placeholder: /\b(current\s*(salary|compensation|pay))\b/i,
+        name: /\b(current\s*salary|present\s*salary)\b/i,
+        id: /\b(current\s*salary)\b/i
+      },
+      weights: { label: 0.93, placeholder: 0.91, name: 0.88, id: 0.84 },
+      blocklist: /\b(monthly|ctc)\b/i
+    },
+    {
+      type: "currentCtc",
+      displayLabel: "Current CTC",
+      priority: 9,
+      patterns: {
+        label: /\b(current\s*(annual\s*)?ctc|present\s*ctc|current\s*package)\b/i,
+        placeholder: /\b(current\s*(annual\s*)?ctc|present\s*ctc)\b/i,
+        name: /\b(current\s*(annual\s*)?ctc)\b/i,
+        id: /\b(current\s*(annual\s*)?ctc)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.92, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "currentMonthlySalary",
+      displayLabel: "Current Monthly Salary",
+      priority: 10,
+      patterns: {
+        label: /\b(current\s*monthly\s*(salary|pay|ctc)|monthly\s*take\s*home)\b/i,
+        name: /\b(current\s*monthly\s*salary)\b/i
+      },
+      weights: { label: 0.94, name: 0.88 }
+    },
+    {
+      type: "expectedMonthlySalary",
+      displayLabel: "Expected Monthly Salary",
+      priority: 10,
+      patterns: {
+        label: /\b(expected\s*monthly\s*(salary|pay)|desired\s*monthly\s*salary)\b/i,
+        name: /\b(expected\s*monthly\s*salary)\b/i
+      },
+      weights: { label: 0.94, name: 0.88 }
+    },
+    {
+      type: "salaryCurrency",
+      displayLabel: "Salary Currency",
+      priority: 9,
+      patterns: {
+        label: /\b(salary\s*currency|currency)\b/i,
+        name: /\b(salary\s*currency|currency)\b/i,
+        id: /\b(salary\s*currency|currency)\b/i
+      },
+      weights: { label: 0.92, name: 0.87, id: 0.82 }
+    },
+    {
+      type: "salaryNegotiable",
+      displayLabel: "Salary Negotiable",
+      priority: 9,
+      patterns: {
+        label: /\b(salary\s*negotiable|is\s*salary\s*negotiable|open\s*to\s*negotiation)\b/i,
+        name: /\b(salary\s*negotiable|negotiable)\b/i
+      },
+      weights: { label: 0.92, name: 0.86 }
+    },
+    // ── 29. Extended Education & Technical Skill Rules ──────────────────────
+    {
+      type: "highestQualification",
+      displayLabel: "Highest Qualification",
+      priority: 8,
+      patterns: {
+        label: /\b(highest\s*qualification|highest\s*degree)\b/i,
+        name: /\b(highest\s*qualification)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "educationLevel",
+      displayLabel: "Education Level",
+      priority: 8,
+      patterns: {
+        label: /\b(education\s*level|level\s*of\s*education)\b/i,
+        name: /\b(education\s*level)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "fieldOfStudy",
+      displayLabel: "Field of Study",
+      priority: 8,
+      patterns: {
+        label: /\b(field\s*of\s*study|major|discipline|branch)\b/i,
+        placeholder: /\b(field\s*of\s*study|major|branch)\b/i,
+        name: /\b(field\s*of\s*study|major|branch)\b/i
+      },
+      weights: { label: 0.92, placeholder: 0.91, name: 0.87 }
+    },
+    {
+      type: "specialization",
+      displayLabel: "Specialization",
+      priority: 8,
+      patterns: {
+        label: /\b(specialization|specialisation|concentration|stream)\b/i,
+        name: /\b(specialization|stream)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "collegeName",
+      displayLabel: "College Name",
+      priority: 8,
+      patterns: {
+        label: /\b(college\s*name|institute\s*name)\b/i,
+        name: /\b(college\s*name)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "universityName",
+      displayLabel: "University Name",
+      priority: 8,
+      patterns: {
+        label: /\b(university\s*name)\b/i,
+        name: /\b(university\s*name)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "educationStartYear",
+      displayLabel: "Education Start Year",
+      priority: 8,
+      patterns: {
+        label: /\b(education\s*start\s*year|enrollment\s*year|admission\s*year)\b/i,
+        name: /\b(edu\s*start\s*year|education\s*start\s*year)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "cgpa",
+      displayLabel: "CGPA / GPA",
+      priority: 9,
+      patterns: {
+        label: /\b(cgpa|gpa|grade\s*point\s*average)\b/i,
+        placeholder: /\b(cgpa|gpa)\b/i,
+        name: /\b(cgpa|gpa)\b/i,
+        id: /\b(cgpa|gpa)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.92, name: 0.89, id: 0.85 }
+    },
+    {
+      type: "percentage",
+      displayLabel: "Percentage",
+      priority: 9,
+      patterns: {
+        label: /\b(percentage|marks\s*%|aggregate\s*%)\b/i,
+        name: /\b(percentage|marks\s*percentage)\b/i,
+        id: /\b(percentage)\b/i
+      },
+      weights: { label: 0.92, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "academicProjects",
+      displayLabel: "Academic Projects",
+      priority: 9,
+      patterns: {
+        label: /\b(academic\s*projects?|capstone\s*project)\b/i,
+        name: /\b(academic\s*projects)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "certifications",
+      displayLabel: "Certifications",
+      priority: 9,
+      patterns: {
+        label: /\b(certifications?|certificates?|licenses?)\b/i,
+        name: /\b(certifications?|certificates?)\b/i,
+        id: /\b(certifications?)\b/i
+      },
+      weights: { label: 0.92, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "primarySkills",
+      displayLabel: "Primary Skills",
+      priority: 9,
+      patterns: {
+        label: /\b(primary\s*skills?|core\s*skills?)\b/i,
+        name: /\b(primary\s*skills?)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "secondarySkills",
+      displayLabel: "Secondary Skills",
+      priority: 9,
+      patterns: {
+        label: /\b(secondary\s*skills?)\b/i,
+        name: /\b(secondary\s*skills?)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "programmingLanguages",
+      displayLabel: "Programming Languages",
+      priority: 9,
+      patterns: {
+        label: /\b(programming\s*languages?|coding\s*languages?)\b/i,
+        name: /\b(programming\s*languages?)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "frameworks",
+      displayLabel: "Frameworks",
+      priority: 9,
+      patterns: {
+        label: /\b(frameworks?|libraries)\b/i,
+        name: /\b(frameworks?)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "testingTools",
+      displayLabel: "Testing Tools",
+      priority: 9,
+      patterns: {
+        label: /\b(testing\s*tools?|qa\s*tools?)\b/i,
+        name: /\b(testing\s*tools?)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 },
+      blocklist: /\b(automation|api)\b/i
+    },
+    {
+      type: "automationTestingTools",
+      displayLabel: "Automation Testing Tools",
+      priority: 10,
+      patterns: {
+        label: /\b(automation\s*testing\s*tools?|test\s*automation\s*tools?)\b/i,
+        name: /\b(automation\s*testing\s*tools?)\b/i
+      },
+      weights: { label: 0.94, name: 0.89 }
+    },
+    {
+      type: "apiTestingTools",
+      displayLabel: "API Testing Tools",
+      priority: 10,
+      patterns: {
+        label: /\b(api\s*testing\s*tools?)\b/i,
+        name: /\b(api\s*testing\s*tools?)\b/i
+      },
+      weights: { label: 0.94, name: 0.89 }
+    },
+    {
+      type: "databaseSkills",
+      displayLabel: "Database Skills",
+      priority: 9,
+      patterns: {
+        label: /\b(database\s*skills?|databases?)\b/i,
+        name: /\b(database\s*skills?)\b/i
+      },
+      weights: { label: 0.92, name: 0.88 }
+    },
+    {
+      type: "manualTestingExperience",
+      displayLabel: "Manual Testing Experience",
+      priority: 10,
+      patterns: { label: /\b(manual\s*testing\s*experience)\b/i, name: /\b(manual\s*testing\s*exp)\b/i },
+      weights: { label: 0.94, name: 0.89 }
+    },
+    {
+      type: "automationTestingExperience",
+      displayLabel: "Automation Testing Experience",
+      priority: 10,
+      patterns: { label: /\b(automation\s*testing\s*experience)\b/i, name: /\b(automation\s*testing\s*exp)\b/i },
+      weights: { label: 0.94, name: 0.89 }
+    },
+    {
+      type: "apiTestingExperience",
+      displayLabel: "API Testing Experience",
+      priority: 10,
+      patterns: { label: /\b(api\s*testing\s*experience)\b/i, name: /\b(api\s*testing\s*exp)\b/i },
+      weights: { label: 0.94, name: 0.89 }
+    },
+    {
+      type: "seleniumExperience",
+      displayLabel: "Selenium Experience",
+      priority: 10,
+      patterns: { label: /\b(selenium\s*experience|years.*selenium)\b/i, name: /\b(selenium\s*exp)\b/i },
+      weights: { label: 0.94, name: 0.89 }
+    },
+    {
+      type: "playwrightExperience",
+      displayLabel: "Playwright Experience",
+      priority: 10,
+      patterns: { label: /\b(playwright\s*experience|years.*playwright)\b/i, name: /\b(playwright\s*exp)\b/i },
+      weights: { label: 0.94, name: 0.89 }
+    },
+    {
+      type: "cypressExperience",
+      displayLabel: "Cypress Experience",
+      priority: 10,
+      patterns: { label: /\b(cypress\s*experience|years.*cypress)\b/i, name: /\b(cypress\s*exp)\b/i },
+      weights: { label: 0.94, name: 0.89 }
+    },
+    {
+      type: "sqlExperience",
+      displayLabel: "SQL Experience",
+      priority: 10,
+      patterns: { label: /\b(sql\s*experience|years.*sql)\b/i, name: /\b(sql\s*exp)\b/i },
+      weights: { label: 0.94, name: 0.89 }
+    },
+    {
+      type: "skillSummary",
+      displayLabel: "Skill Summary",
+      priority: 9,
+      patterns: { label: /\b(skill\s*summary|skills\s*summary)\b/i, name: /\b(skill\s*summary)\b/i },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    // ── 30. Online, Preferences & Work Authorization Rules ──────────────────
+    {
+      type: "personalWebsite",
+      displayLabel: "Personal Website",
+      priority: 9,
+      patterns: {
+        label: /\b(personal\s*website)\b/i,
+        placeholder: /\b(personal\s*website)\b/i,
+        name: /\b(personal\s*website)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.92, name: 0.88 }
+    },
+    {
+      type: "preferredJobRole",
+      displayLabel: "Preferred Job Role",
+      priority: 9,
+      patterns: {
+        label: /\b(preferred\s*(job\s*)?(role|title)|desired\s*(job\s*)?(role|title))\b/i,
+        name: /\b(preferred\s*(role|title))\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "preferredLocation",
+      displayLabel: "Preferred Job Location",
+      priority: 9,
+      patterns: {
+        label: /\b(preferred\s*(job\s*)?locations?)\b/i,
+        name: /\b(preferred\s*locations?)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "willingToRelocate",
+      displayLabel: "Willing to Relocate",
+      priority: 9,
+      patterns: {
+        label: /\b(willing\s*to\s*relocate|open\s*to\s*relocation|relocate)\b/i,
+        name: /\b(willing\s*to\s*relocate|relocate)\b/i,
+        id: /\b(willing\s*to\s*relocate|relocate)\b/i
+      },
+      weights: { label: 0.93, name: 0.89, id: 0.85 }
+    },
+    {
+      type: "openToRemote",
+      displayLabel: "Open to Remote",
+      priority: 9,
+      patterns: {
+        label: /\b(open\s*to\s*remote|remote\s*work\s*preference)\b/i,
+        name: /\b(open\s*to\s*remote)\b/i
+      },
+      weights: { label: 0.92, name: 0.88 }
+    },
+    {
+      type: "preferredWorkMode",
+      displayLabel: "Preferred Work Mode",
+      priority: 9,
+      patterns: {
+        label: /\b(preferred\s*work\s*mode|work\s*mode|remote\s*\/?\s*hybrid|work\s*arrangement)\b/i,
+        name: /\b(preferred\s*work\s*mode|work\s*mode)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "preferredShift",
+      displayLabel: "Preferred Shift",
+      priority: 9,
+      patterns: {
+        label: /\b(preferred\s*shift|shift\s*preference|work\s*shift)\b/i,
+        name: /\b(preferred\s*shift|shift)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 },
+      blocklist: /\bnight\b/i
+    },
+    {
+      type: "willingToWorkNightShifts",
+      displayLabel: "Willing to Work Night Shifts",
+      priority: 10,
+      patterns: {
+        label: /\b(willing\s*to\s*work\s*night\s*shifts?|night\s*shifts?|rotational\s*shifts?)\b/i,
+        name: /\b(night\s*shifts?)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "willingToTravel",
+      displayLabel: "Willing to Travel",
+      priority: 9,
+      patterns: {
+        label: /\b(willing\s*to\s*travel|travel\s*requirement)\b/i,
+        name: /\b(willing\s*to\s*travel)\b/i
+      },
+      weights: { label: 0.92, name: 0.88 }
+    },
+    {
+      type: "interviewAvailability",
+      displayLabel: "Interview Availability",
+      priority: 9,
+      patterns: {
+        label: /\b(interview\s*availability|available\s*for\s*interview)\b/i,
+        name: /\b(interview\s*availability)\b/i
+      },
+      weights: { label: 0.92, name: 0.88 }
+    },
+    {
+      type: "authorizedToWork",
+      displayLabel: "Authorized to Work",
+      priority: 9,
+      patterns: {
+        label: /\b(legally\s*authorized\s*to\s*work|are\s*you\s*authorized\s*to\s*work)\b/i,
+        name: /\b(authorized\s*to\s*work)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "visaStatus",
+      displayLabel: "Visa Status",
+      priority: 9,
+      patterns: {
+        label: /\b(visa\s*status|current\s*visa|immigration\s*status)\b/i,
+        name: /\b(visa\s*status)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "requiresSponsorship",
+      displayLabel: "Require Visa Sponsorship",
+      priority: 10,
+      patterns: {
+        label: /\b(require\s*(visa\s*)?sponsorship|need\s*(visa\s*)?sponsorship|will\s*you\s*(now\s*or\s*in\s*the\s*future\s*)?require\s*sponsorship)\b/i,
+        name: /\b(requires?\s*sponsorship|visa\s*sponsorship|sponsorship)\b/i,
+        id: /\b(requires?\s*sponsorship|sponsorship)\b/i
+      },
+      weights: { label: 0.94, name: 0.89, id: 0.84 }
+    },
+    {
+      type: "validPassport",
+      displayLabel: "Valid Passport",
+      priority: 9,
+      requiresPersonalDemographics: true,
+      patterns: {
+        label: /\b(valid\s*passport|do\s*you\s*have\s*a\s*passport)\b/i,
+        name: /\b(valid\s*passport|has\s*passport)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    {
+      type: "backgroundVerification",
+      displayLabel: "Background Verification",
+      priority: 9,
+      patterns: {
+        label: /\b(background\s*(verification|check)|willing\s*to\s*undergo\s*background)\b/i,
+        name: /\b(background\s*(verification|check))\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
+    },
+    // ── 31. Application & HR Screening Questions ────────────────────────────
+    {
+      type: "tellMeAboutYourself",
+      displayLabel: "Tell Me About Yourself",
+      priority: 9,
+      patterns: {
+        label: /\b(tell\s*me\s*about\s*yourself|introduce\s*yourself)\b/i,
+        placeholder: /\b(tell\s*me\s*about\s*yourself|introduce\s*yourself)\b/i,
+        name: /\b(tell\s*me\s*about\s*yourself)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.92, name: 0.88 },
+      blocklist: /\bwhy\s*(you'?d|do\s*you)\s*(like\s*to\s*join|want\s*to\s*work)\b/i
+    },
+    {
+      type: "professionalSummary",
+      displayLabel: "Professional Summary",
+      priority: 9,
+      patterns: {
+        label: /\b(professional\s*summary|executive\s*summary|career\s*summary)\b/i,
+        placeholder: /\b(professional\s*summary)\b/i,
+        name: /\b(professional\s*summary)\b/i
+      },
+      weights: { label: 0.93, placeholder: 0.91, name: 0.87 }
+    },
+    {
+      type: "careerObjective",
+      displayLabel: "Career Objective",
+      priority: 9,
+      patterns: {
+        label: /\b(career\s*objective|objective)\b/i,
+        name: /\b(career\s*objective|objective)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "whyShouldWeHireYou",
+      displayLabel: "Why Should We Hire You?",
+      priority: 10,
+      patterns: {
+        label: /\b(why\s*should\s*we\s*hire\s*you|why\s*are\s*you\s*a\s*good\s*fit|why\s*should\s*we\s*select\s*you|what\s*makes\s*you\s*(the\s*)?right\s*candidate|why\s*are\s*you\s*suitable)\b/i,
+        placeholder: /\b(why\s*should\s*we\s*hire\s*you|why\s*are\s*you\s*a\s*good\s*fit|right\s*candidate)\b/i,
+        name: /\b(why\s*hire\s*you|why\s*good\s*fit)\b/i
+      },
+      weights: { label: 0.95, placeholder: 0.93, name: 0.88 },
+      fuzzyAliases: [
+        "why are you a good fit",
+        "why should we select you",
+        "what makes you the right candidate",
+        "why are you suitable for this position"
+      ]
+    },
+    {
+      type: "whyInterestedInRole",
+      displayLabel: "Why Interested in This Role?",
+      priority: 10,
+      patterns: {
+        label: /\b(why\s*are\s*you\s*interested\s*in\s*this\s*(role|position|job)|interest\s*in\s*this\s*role)\b/i,
+        name: /\b(why\s*interested)\b/i
+      },
+      weights: { label: 0.94, name: 0.87 }
+    },
+    {
+      type: "whyJoinCompany",
+      displayLabel: "Why Join Our Company?",
+      priority: 10,
+      patterns: {
+        label: /\b(why\s*do\s*you\s*want\s*to\s*join\s*(our|this|the)?\s*company|why\s*this\s*company)\b/i,
+        name: /\b(why\s*join\s*company|why\s*our\s*company)\b/i
+      },
+      weights: { label: 0.94, name: 0.87 }
+    },
+    {
+      type: "whyLookingForChange",
+      displayLabel: "Why Looking for a Job Change?",
+      priority: 10,
+      patterns: {
+        label: /\b(why\s*(are\s*you\s*)?(looking\s*for|seeking)\s*a?\s*(job\s*)?change|reason\s*for\s*(job\s*)?(change|leaving))\b/i,
+        name: /\b(reason\s*for\s*change|why\s*job\s*change)\b/i
+      },
+      weights: { label: 0.94, name: 0.88 }
+    },
+    {
+      type: "strengths",
+      displayLabel: "Strengths",
+      priority: 9,
+      patterns: {
+        label: /\b(what\s*are\s*your\s*strengths|key\s*strengths|your\s*strengths)\b/i,
+        name: /\b(strengths)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "weaknesses",
+      displayLabel: "Weaknesses",
+      priority: 9,
+      patterns: {
+        label: /\b(what\s*are\s*your\s*weaknesses|areas?\s*(of|for)\s*improvement|your\s*weaknesses)\b/i,
+        name: /\b(weaknesses)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "careerGoals",
+      displayLabel: "Career Goals",
+      priority: 9,
+      patterns: {
+        label: /\b(career\s*goals|future\s*goals|where\s*do\s*you\s*see\s*yourself)\b/i,
+        name: /\b(career\s*goals)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "greatestAchievement",
+      displayLabel: "Greatest Achievement",
+      priority: 9,
+      patterns: {
+        label: /\b(greatest\s*achievement|proudest\s*achievement|key\s*achievements?)\b/i,
+        name: /\b(greatest\s*achievement)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "relevantProjectExperience",
+      displayLabel: "Relevant Project Experience",
+      priority: 9,
+      patterns: {
+        label: /\b(relevant\s*project\s*experience|describe\s*a\s*project|key\s*projects?)\b/i,
+        name: /\b(project\s*experience)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "problemSolvingExperience",
+      displayLabel: "Problem-Solving Experience",
+      priority: 9,
+      patterns: {
+        label: /\b(problem[\s-]*solving\s*experience|challenging\s*problem|difficult\s*bug)\b/i,
+        name: /\b(problem\s*solving)\b/i
+      },
+      weights: { label: 0.92, name: 0.87 }
+    },
+    {
+      type: "additionalInformation",
+      displayLabel: "Additional Information",
+      priority: 8,
+      patterns: {
+        label: /\b(additional\s*information|anything\s*else|other\s*comments|additional\s*notes)\b/i,
+        name: /\b(additional\s*info(rmation)?|comments)\b/i
+      },
+      weights: { label: 0.9, name: 0.84 }
+    },
+    {
+      type: "coverLetter",
+      displayLabel: "Cover Letter",
+      priority: 9,
+      patterns: {
+        label: /\b(cover\s*letter)\b/i,
+        placeholder: /\b(cover\s*letter)\b/i,
+        name: /\b(cover\s*letter)\b/i,
+        id: /\b(cover\s*letter)\b/i
+      },
+      weights: { label: 0.94, placeholder: 0.92, name: 0.88, id: 0.84 }
+    },
+    {
+      type: "recruiterMessage",
+      displayLabel: "Message to Recruiter",
+      priority: 9,
+      patterns: {
+        label: /\b(message\s*to\s*(the\s*)?(recruiter|hiring\s*manager)|note\s*to\s*hiring\s*team)\b/i,
+        name: /\b(recruiter\s*message|hiring\s*manager\s*note)\b/i
+      },
+      weights: { label: 0.93, name: 0.88 }
     }
   ];
   var MIN_CONFIDENCE_THRESHOLD = 0.55;
   var AMBIGUITY_DELTA = 0.08;
+  var STOP_WORDS = /* @__PURE__ */ new Set(["a", "an", "the", "your", "for", "to", "in", "of", "is", "are", "you", "do", "please", "enter"]);
+  function tokenizeForFuzzy(text) {
+    return normalizeFieldText(text).split(/\s+/).filter((t) => t.length > 1 && !STOP_WORDS.has(t));
+  }
+  function computeTokenSimilarity(a, b) {
+    const tokensA = new Set(tokenizeForFuzzy(a));
+    const tokensB = new Set(tokenizeForFuzzy(b));
+    if (tokensA.size === 0 || tokensB.size === 0) return 0;
+    let overlap = 0;
+    for (const t of tokensA) {
+      if (tokensB.has(t)) overlap++;
+    }
+    return 2 * overlap / (tokensA.size + tokensB.size);
+  }
   function scoreRule(rule, meta) {
     if (rule.blocklist && rule.blocklist.test(meta.combined)) return null;
     const signals = [
@@ -657,11 +1634,32 @@
         }
       }
     }
+    if (matchCount === 0 && rule.fuzzyAliases?.length) {
+      const candidateTexts = [meta.labelText, meta.placeholderText].filter(Boolean);
+      let bestSim = 0;
+      let bestSig = "label";
+      for (const candidate of candidateTexts) {
+        for (const alias of rule.fuzzyAliases) {
+          const sim = computeTokenSimilarity(candidate, alias);
+          if (sim > bestSim) {
+            bestSim = sim;
+            bestSig = candidate === meta.labelText ? "label" : "placeholder";
+          }
+        }
+      }
+      if (bestSim >= 0.72) {
+        return {
+          rule,
+          score: Number(Math.min(0.78, 0.58 + (bestSim - 0.72) * 0.65).toFixed(3)),
+          matchedSignal: bestSig
+        };
+      }
+    }
     if (matchCount === 0) return null;
     const confidence = Math.min(0.99, Number((maxWeight + extraWeightSum * 0.04).toFixed(3)));
     return { rule, score: confidence, matchedSignal: bestSignal };
   }
-  var UNSUPPORTED_INPUT_TYPES = /* @__PURE__ */ new Set([
+  var BASE_UNSUPPORTED_INPUT_TYPES = /* @__PURE__ */ new Set([
     "hidden",
     "submit",
     "reset",
@@ -670,25 +1668,33 @@
     "image",
     "range",
     "color",
-    "password",
-    "checkbox",
-    "radio"
+    "password"
   ]);
-  var SENSITIVE_DEMOGRAPHIC_PATTERN = /\b(age|gender|sex|sexual\s*orientation|pronouns|race|ethnicity|hispanic|latino|veteran|military\s*status|religion|marital\s*status|disability|handicap|caste|eeo|equal\s*opportunity|dob|date\s*of\s*birth|birth\s*date|national\s*id|aadhaar|pan\s*number|ssn|social\s*security|passport)\b/i;
+  var HARD_BLOCKED_DEMOGRAPHIC_PATTERN = /\b(sexual\s*orientation|pronouns|race|ethnicity|hispanic|latino|veteran|military\s*status|religion|disability|handicap|caste|eeo|equal\s*opportunity|national\s*id|aadhaar|pan\s*number|ssn|social\s*security)\b/i;
+  var OPT_IN_DEMOGRAPHIC_PATTERN = /\b(age|gender|sex|marital\s*status|dob|date\s*of\s*birth|birth\s*date|nationality|citizenship|passport)\b/i;
   var NON_CANDIDATE_PERSON_PATTERN = /\b(reference|emergency\s*contact|referee|guardian|nominee|manager\s*name|supervisor)\b/i;
   var CAPTCHA_OR_BOT_PATTERN = /\b(captcha|recaptcha|hcaptcha|turnstile|bot\s*check|verification\s*code)\b/i;
-  function shouldSkipElement(meta) {
-    if (UNSUPPORTED_INPUT_TYPES.has(meta.inputType)) return true;
-    if (SENSITIVE_DEMOGRAPHIC_PATTERN.test(meta.combined)) return true;
+  function shouldSkipElement(meta, options = {}) {
+    if (BASE_UNSUPPORTED_INPUT_TYPES.has(meta.inputType)) return true;
+    if (!options.allowRadioCheckbox && (meta.inputType === "checkbox" || meta.inputType === "radio")) {
+      return true;
+    }
+    if (HARD_BLOCKED_DEMOGRAPHIC_PATTERN.test(meta.combined)) return true;
+    if (!options.allowPersonalDemographics && OPT_IN_DEMOGRAPHIC_PATTERN.test(meta.combined)) {
+      return true;
+    }
     if (NON_CANDIDATE_PERSON_PATTERN.test(meta.combined)) return true;
     if (CAPTCHA_OR_BOT_PATTERN.test(meta.combined)) return true;
     return false;
   }
-  function classifyFormField(el) {
+  function classifyFormField(el, options = {}) {
     const meta = extractFieldMetadata(el);
-    if (shouldSkipElement(meta)) return null;
+    if (shouldSkipElement(meta, options)) return null;
     const scores = [];
     for (const rule of DETECTION_RULES) {
+      if (rule.requiresPersonalDemographics && !options.allowPersonalDemographics) {
+        continue;
+      }
       const result = scoreRule(rule, meta);
       if (result) scores.push(result);
     }
@@ -707,6 +1713,34 @@
       ambiguous,
       matchedSignal: winner.matchedSignal
     };
+  }
+  function queryFormControlsIncludingShadowDom(root) {
+    const collected = [];
+    const seen = /* @__PURE__ */ new Set();
+    const collectFromRoot = (node) => {
+      const direct = Array.from(
+        node.querySelectorAll?.(
+          "input, textarea, select"
+        ) ?? []
+      );
+      for (const el of direct) {
+        if (typeof el.closest === "function" && el.closest("#applymate-extension-root")) continue;
+        if (!seen.has(el)) {
+          seen.add(el);
+          collected.push(el);
+        }
+      }
+      const allEls = Array.from(node.querySelectorAll?.("*") ?? []);
+      for (const host of allEls) {
+        if (host.id === "applymate-extension-root") continue;
+        const sr = host.shadowRoot;
+        if (sr) {
+          collectFromRoot(sr);
+        }
+      }
+    };
+    collectFromRoot(root);
+    return collected;
   }
   function classifyAllFields(root = typeof document !== "undefined" ? document : {}) {
     const selector = "input, textarea, select";
@@ -1225,20 +2259,147 @@ ${text}`;
   }
 
   // src/lib/profile/defaultProfile.ts
+  var EMPTY_ADDRESS = {
+    currentAddress: "",
+    permanentAddress: "",
+    houseNumber: "",
+    streetName: "",
+    city: "",
+    state: "",
+    country: "",
+    pinCode: "",
+    sameAsPermanent: false
+  };
+  var EMPTY_PROFESSIONAL = {
+    currentCompany: "",
+    currentJobTitle: "",
+    currentDesignation: "",
+    currentEmploymentStatus: "",
+    totalExperience: "",
+    relevantExperience: "",
+    experienceYears: "",
+    experienceMonths: "",
+    internshipExperience: "",
+    previousCompany: "",
+    previousJobTitle: "",
+    previousEmploymentDescription: "",
+    noticePeriod: "",
+    noticePeriodDays: "",
+    servingNoticePeriod: false,
+    availableToJoin: "",
+    immediateJoiner: false,
+    expectedJoiningDate: "",
+    lastWorkingDate: ""
+  };
+  var EMPTY_COMPENSATION = {
+    currentSalary: "",
+    currentCtc: "",
+    currentAnnualCtc: "",
+    currentMonthlySalary: "",
+    expectedSalary: "",
+    expectedCtc: "",
+    expectedAnnualCtc: "",
+    expectedMonthlySalary: "",
+    salaryCurrency: "INR",
+    salaryNegotiable: true
+  };
+  var EMPTY_EDUCATION_SUMMARY = {
+    highestQualification: "",
+    degree: "",
+    educationLevel: "",
+    fieldOfStudy: "",
+    specialization: "",
+    collegeName: "",
+    universityName: "",
+    institutionName: "",
+    graduationYear: "",
+    yearOfPassing: "",
+    educationStartYear: "",
+    educationEndYear: "",
+    cgpa: "",
+    percentage: "",
+    academicProjects: "",
+    certifications: ""
+  };
+  var EMPTY_TECHNICAL_SKILLS = {
+    technicalSkills: [],
+    primarySkills: [],
+    secondarySkills: [],
+    programmingLanguages: [],
+    frameworks: [],
+    testingTools: [],
+    automationTestingTools: [],
+    apiTestingTools: [],
+    databaseSkills: [],
+    toolsAndTechnologies: [],
+    manualTestingExperience: "",
+    automationTestingExperience: "",
+    apiTestingExperience: "",
+    seleniumExperience: "",
+    playwrightExperience: "",
+    cypressExperience: "",
+    sqlExperience: "",
+    skillSummary: ""
+  };
+  var EMPTY_WORK_AUTHORIZATION_DETAILS = {
+    authorizedToWork: true,
+    workAuthorizationStatus: "",
+    visaStatus: "",
+    requireVisaSponsorship: false,
+    validPassport: false,
+    willingToUndergoBackgroundVerification: true
+  };
+  var EMPTY_HR_QUESTIONS = {
+    tellMeAboutYourself: "",
+    professionalSummary: "",
+    careerObjective: "",
+    whyShouldWeHireYou: "",
+    whyInterestedInRole: "",
+    whyJoinCompany: "",
+    whyLookingForChange: "",
+    strengths: "",
+    weaknesses: "",
+    careerGoals: "",
+    greatestAchievement: "",
+    relevantProjectExperience: "",
+    problemSolvingExperience: "",
+    additionalInformation: "",
+    coverLetter: "",
+    recruiterMessage: ""
+  };
+  var EMPTY_DOCUMENTS = {
+    resume: "",
+    coverLetter: "",
+    profilePhoto: "",
+    portfolio: "",
+    certificates: "",
+    academicTranscript: "",
+    experienceLetter: "",
+    payslip: "",
+    otherDocuments: ""
+  };
   var EMPTY_PROFILE = {
     personal: {
       firstName: "",
+      middleName: "",
       lastName: "",
+      fullName: "",
       professionalTitle: "",
       email: "",
       phone: "",
+      countryCode: "",
       location: "",
-      bio: ""
+      bio: "",
+      dateOfBirth: "",
+      gender: "",
+      nationality: "",
+      maritalStatus: ""
     },
     social: {
       linkedin: "",
       github: "",
-      portfolio: ""
+      portfolio: "",
+      personalWebsite: ""
     },
     experience: [],
     education: [],
@@ -1252,8 +2413,23 @@ ${text}`;
       openToRemote: true,
       preferredLocations: [],
       jobTitles: [],
-      willingToRelocate: false
+      willingToRelocate: false,
+      preferredJobRole: "",
+      currentLocation: "",
+      preferredWorkMode: "",
+      preferredShift: "",
+      willingToWorkNightShifts: false,
+      willingToTravel: false,
+      interviewAvailability: ""
     },
+    address: { ...EMPTY_ADDRESS },
+    professional: { ...EMPTY_PROFESSIONAL },
+    compensation: { ...EMPTY_COMPENSATION },
+    educationSummary: { ...EMPTY_EDUCATION_SUMMARY },
+    technicalSkills: structuredClone(EMPTY_TECHNICAL_SKILLS),
+    workAuthorizationDetails: { ...EMPTY_WORK_AUTHORIZATION_DETAILS },
+    hrQuestions: { ...EMPTY_HR_QUESTIONS },
+    documents: { ...EMPTY_DOCUMENTS },
     updatedAt: ""
   };
   var DEFAULT_PROFILE = EMPTY_PROFILE;
@@ -1263,7 +2439,8 @@ ${text}`;
   var DEFAULT_EXTENSION_SETTINGS = {
     showFloatingButton: true,
     autoDetect: true,
-    confirmBeforeFill: true
+    confirmBeforeFill: true,
+    allowPersonalDemographics: false
   };
   function normalizeExtensionSettings(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -1274,6 +2451,7 @@ ${text}`;
       showFloatingButton: typeof obj.showFloatingButton === "boolean" ? obj.showFloatingButton : DEFAULT_EXTENSION_SETTINGS.showFloatingButton,
       autoDetect: typeof obj.autoDetect === "boolean" ? obj.autoDetect : DEFAULT_EXTENSION_SETTINGS.autoDetect,
       confirmBeforeFill: typeof obj.confirmBeforeFill === "boolean" ? obj.confirmBeforeFill : DEFAULT_EXTENSION_SETTINGS.confirmBeforeFill,
+      allowPersonalDemographics: typeof obj.allowPersonalDemographics === "boolean" ? obj.allowPersonalDemographics : DEFAULT_EXTENSION_SETTINGS.allowPersonalDemographics,
       updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : void 0
     };
   }
@@ -1484,15 +2662,15 @@ ${text}`;
   function getSiteAdapter(platform) {
     return ADAPTER_MAP[platform] ?? genericAdapter;
   }
-  function classifyFieldForPlatform(el, platform) {
+  function classifyFieldForPlatform(el, platform, options = {}) {
     const meta = extractFieldMetadata(el);
-    if (shouldSkipElement(meta)) return null;
+    if (shouldSkipElement(meta, options)) return null;
     const adapter = getSiteAdapter(platform);
     if (adapter.classifyElementHint) {
       const siteMatch = adapter.classifyElementHint(el);
       if (siteMatch) return siteMatch;
     }
-    return classifyFormField(el);
+    return classifyFormField(el, options);
   }
 
   // extension/autofill/autofillEngine.ts
@@ -1642,6 +2820,7 @@ ${text}`;
   }
   function isFieldEmpty(el) {
     const tag = (el.tagName || "").toUpperCase();
+    const inputType = (el.type || "").toLowerCase();
     if (tag === "SELECT") {
       const selectEl = el;
       const idx = selectEl.selectedIndex ?? -1;
@@ -1649,56 +2828,178 @@ ${text}`;
       const currentOpt = selectEl.options?.[idx];
       return isPlaceholderOption(currentOpt);
     }
+    if (inputType === "checkbox" || inputType === "radio") {
+      return !el.checked;
+    }
     const val = el.value ?? "";
     return val.trim().length === 0;
   }
+  function normalizeBooleanAnswer(value) {
+    const v = value.toLowerCase().trim();
+    if (/^(true|yes|y|1|checked|agree|authorized|immediate|immediately)$/.test(v)) {
+      return true;
+    }
+    if (/^(false|no|n|0|unchecked|disagree)$/.test(v)) {
+      return false;
+    }
+    return null;
+  }
+  function formatValueForControl(el, rawValue) {
+    const inputType = (el.type || "text").toLowerCase();
+    if (inputType === "number") {
+      const match = rawValue.replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+      return match ? match[0] : rawValue;
+    }
+    if (inputType === "date") {
+      const trimmed = rawValue.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+      if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
+      const parsed = Date.parse(trimmed);
+      if (!Number.isNaN(parsed)) {
+        return new Date(parsed).toISOString().slice(0, 10);
+      }
+    }
+    return rawValue;
+  }
+  function readRadioOptionLabel(radio) {
+    const parts = [];
+    const aria = radio.getAttribute?.("aria-label");
+    if (aria) parts.push(aria);
+    const id = radio.id || radio.getAttribute?.("id") || "";
+    if (id && typeof document !== "undefined" && typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+      try {
+        const assoc = document.querySelector?.(`label[for="${CSS.escape(id)}"]`);
+        if (assoc?.textContent) parts.push(assoc.textContent);
+      } catch {
+      }
+    }
+    const wrapping = typeof radio.closest === "function" ? radio.closest("label") : null;
+    if (wrapping?.textContent) parts.push(wrapping.textContent);
+    if (radio.value) parts.push(radio.value);
+    return parts.join(" ").toLowerCase().trim();
+  }
+  function doesRadioMatchValue(radio, targetValue) {
+    const target = targetValue.toLowerCase().trim();
+    const val = (radio.value ?? "").toLowerCase().trim();
+    const labelText = readRadioOptionLabel(radio);
+    if (val && val === target) return true;
+    if (labelText && (labelText === target || labelText.includes(target))) return true;
+    const boolTarget = normalizeBooleanAnswer(target);
+    if (boolTarget !== null) {
+      if (boolTarget && /\b(yes|true|y|1)\b/i.test(`${val} ${labelText}`)) return true;
+      if (!boolTarget && /\b(no|false|n|0)\b/i.test(`${val} ${labelText}`)) return true;
+    }
+    return false;
+  }
+  function computeTotalMonthsFromExperience(profile) {
+    return profile.experience.reduce((acc, job) => {
+      if (!job.startDate) return acc;
+      const start = new Date(job.startDate);
+      const end = job.endDate ? new Date(job.endDate) : /* @__PURE__ */ new Date();
+      const diff = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());
+      return acc + Math.max(0, diff);
+    }, 0);
+  }
   function resolveValueForField(type, profile, options = {}) {
-    const { personal, social, experience, education, preferences, skills } = profile;
+    const {
+      personal,
+      social,
+      experience,
+      education,
+      preferences,
+      skills,
+      address,
+      professional,
+      compensation,
+      educationSummary,
+      technicalSkills,
+      workAuthorizationDetails,
+      hrQuestions
+    } = profile;
+    const locParts = (personal.location || preferences.currentLocation || "").split(",").map((p) => p.trim()).filter(Boolean);
+    const nonEmpty = (val) => val && val.trim() ? val.trim() : null;
+    const allSkillsList = Array.from(
+      /* @__PURE__ */ new Set([
+        ...skills ?? [],
+        ...technicalSkills?.technicalSkills ?? [],
+        ...technicalSkills?.primarySkills ?? [],
+        ...technicalSkills?.secondarySkills ?? []
+      ])
+    );
     switch (type) {
+      // ── Personal ──────────────────────────────────────────────────────────
       case "fullName":
-        return `${personal.firstName} ${personal.lastName}`.trim() || null;
+        return nonEmpty(personal.fullName) ?? (nonEmpty(
+          [personal.firstName, personal.middleName, personal.lastName].filter((s) => Boolean(s && s.trim())).join(" ")
+        ) || null);
       case "firstName":
-        return personal.firstName || null;
+        return nonEmpty(personal.firstName);
+      case "middleName":
+        return nonEmpty(personal.middleName);
       case "lastName":
-        return personal.lastName || null;
+        return nonEmpty(personal.lastName);
       case "email":
-        return personal.email || null;
+        return nonEmpty(personal.email);
       case "phone":
-        return personal.phone || null;
+        return nonEmpty(personal.phone);
+      case "countryCode":
+        return nonEmpty(personal.countryCode);
+      case "dateOfBirth":
+        return nonEmpty(personal.dateOfBirth);
+      case "gender":
+        return nonEmpty(personal.gender);
+      case "nationality":
+        return nonEmpty(personal.nationality);
+      case "maritalStatus":
+        return nonEmpty(personal.maritalStatus);
+      // ── Location & Address ────────────────────────────────────────────────
       case "location":
-        return personal.location || null;
-      case "city": {
-        const locParts = personal.location ? personal.location.split(",").map((p) => p.trim()).filter(Boolean) : [];
-        return locParts[0] || null;
-      }
-      case "state": {
-        const locParts = personal.location ? personal.location.split(",").map((p) => p.trim()).filter(Boolean) : [];
-        return locParts.length >= 3 ? locParts[locParts.length - 2] : null;
-      }
-      case "country": {
-        const locParts = personal.location ? personal.location.split(",").map((p) => p.trim()).filter(Boolean) : [];
-        return locParts.length >= 2 ? locParts[locParts.length - 1] : null;
-      }
+        return nonEmpty(preferences.currentLocation) ?? nonEmpty(personal.location) ?? nonEmpty(address?.currentAddress);
+      case "city":
+        return nonEmpty(address?.city) ?? (locParts[0] || null);
+      case "state":
+        return nonEmpty(address?.state) ?? (locParts.length >= 3 ? locParts[locParts.length - 2] : null);
+      case "country":
+        return nonEmpty(address?.country) ?? (locParts.length >= 2 ? locParts[locParts.length - 1] : null);
       case "postalCode":
-        return null;
+        return nonEmpty(address?.pinCode);
+      case "currentAddress":
+        return nonEmpty(address?.currentAddress);
+      case "permanentAddress":
+        return address?.sameAsPermanent ? nonEmpty(address.currentAddress) : nonEmpty(address?.permanentAddress);
+      case "houseNumber":
+        return nonEmpty(address?.houseNumber);
+      case "streetName":
+        return nonEmpty(address?.streetName);
+      case "sameAsPermanent":
+        return address?.sameAsPermanent !== void 0 ? String(address.sameAsPermanent) : null;
+      // ── Professional ──────────────────────────────────────────────────────
       case "currentCompany": {
         const currentJob = experience.find((e) => e.current) ?? experience[0];
-        return currentJob?.company || null;
+        return nonEmpty(professional?.currentCompany) ?? nonEmpty(currentJob?.company);
       }
       case "previousCompany": {
         const prevJob = experience.find((e) => !e.current) ?? experience[1];
-        return prevJob?.company || null;
+        return nonEmpty(professional?.previousCompany) ?? nonEmpty(prevJob?.company);
       }
       case "currentTitle":
-        return personal.professionalTitle || null;
+        return nonEmpty(professional?.currentJobTitle) ?? nonEmpty(personal.professionalTitle);
+      case "currentDesignation":
+        return nonEmpty(professional?.currentDesignation) ?? nonEmpty(professional?.currentJobTitle) ?? nonEmpty(personal.professionalTitle);
+      case "currentEmploymentStatus":
+        return nonEmpty(professional?.currentEmploymentStatus);
+      case "previousJobTitle": {
+        const prevJob = experience.find((e) => !e.current) ?? experience[1];
+        return nonEmpty(professional?.previousJobTitle) ?? nonEmpty(prevJob?.role);
+      }
+      case "previousEmploymentDescription": {
+        const prevJob = experience.find((e) => !e.current) ?? experience[1];
+        return nonEmpty(professional?.previousEmploymentDescription) ?? nonEmpty(prevJob?.description);
+      }
       case "experience": {
-        const totalMonths = experience.reduce((acc, job) => {
-          if (!job.startDate) return acc;
-          const start = new Date(job.startDate);
-          const end = job.endDate ? new Date(job.endDate) : /* @__PURE__ */ new Date();
-          const diff = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());
-          return acc + Math.max(0, diff);
-        }, 0);
+        if (nonEmpty(professional?.totalExperience)) return professional.totalExperience;
+        if (nonEmpty(professional?.experienceYears)) return professional.experienceYears;
+        const totalMonths = computeTotalMonthsFromExperience(profile);
         const totalYears = Math.round(totalMonths / 12);
         if (totalYears === 0) return "Fresher";
         if (totalYears === 1) return "1";
@@ -1707,35 +3008,107 @@ ${text}`;
         if (totalYears <= 5) return "5";
         return String(totalYears);
       }
-      case "resumeLink":
-        return social.linkedin || social.portfolio || null;
-      case "linkedin":
-        return social.linkedin || null;
-      case "github":
-        return social.github || null;
-      case "portfolio":
-        return social.portfolio || social.github || null;
-      case "bio":
-        return personal.bio || null;
-      case "skills":
-        return skills.length > 0 ? skills.join(", ") : null;
-      case "educationDegree":
-        return education[0]?.degree || null;
-      case "educationSchool":
-        return education[0]?.institution || null;
-      case "educationGradYear":
-        return education[0]?.endDate ? education[0].endDate.slice(0, 4) : null;
-      case "workAuth":
-        return preferences.workAuthorization || null;
-      case "noticePeriod": {
-        const val = (preferences.noticePeriod ?? "").trim();
-        if (!val) return null;
-        if (!options.allowDefaultPreferences && val === DEFAULT_UNCONFIGURED_NOTICE) {
-          return null;
-        }
-        return val;
+      case "relevantExperience":
+        return nonEmpty(professional?.relevantExperience) ?? nonEmpty(professional?.totalExperience);
+      case "experienceYears": {
+        if (nonEmpty(professional?.experienceYears)) return professional.experienceYears;
+        const totalMonths = computeTotalMonthsFromExperience(profile);
+        return experience.length > 0 ? String(Math.floor(totalMonths / 12)) : null;
       }
+      case "experienceMonths": {
+        if (nonEmpty(professional?.experienceMonths)) return professional.experienceMonths;
+        const totalMonths = computeTotalMonthsFromExperience(profile);
+        return experience.length > 0 ? String(totalMonths % 12) : null;
+      }
+      case "internshipExperience":
+        return nonEmpty(professional?.internshipExperience);
+      // ── Social / Online Links ─────────────────────────────────────────────
+      case "resumeLink":
+        return nonEmpty(profile.documents?.resume) ?? (nonEmpty(social.linkedin) || nonEmpty(social.portfolio));
+      case "linkedin":
+        return nonEmpty(social.linkedin);
+      case "github":
+        return nonEmpty(social.github);
+      case "portfolio":
+        return nonEmpty(social.portfolio) ?? nonEmpty(social.github);
+      case "personalWebsite":
+        return nonEmpty(social.personalWebsite) ?? nonEmpty(social.portfolio);
+      // ── Bio & Skills ──────────────────────────────────────────────────────
+      case "bio":
+        return nonEmpty(personal.bio) ?? nonEmpty(hrQuestions?.professionalSummary);
+      case "skills":
+        return allSkillsList.length > 0 ? allSkillsList.join(", ") : null;
+      case "primarySkills":
+        return technicalSkills?.primarySkills?.length ? technicalSkills.primarySkills.join(", ") : allSkillsList.length > 0 ? allSkillsList.slice(0, 6).join(", ") : null;
+      case "secondarySkills":
+        return technicalSkills?.secondarySkills?.length ? technicalSkills.secondarySkills.join(", ") : null;
+      case "programmingLanguages":
+        return technicalSkills?.programmingLanguages?.length ? technicalSkills.programmingLanguages.join(", ") : null;
+      case "frameworks":
+        return technicalSkills?.frameworks?.length ? technicalSkills.frameworks.join(", ") : null;
+      case "testingTools":
+        return technicalSkills?.testingTools?.length ? technicalSkills.testingTools.join(", ") : null;
+      case "automationTestingTools":
+        return technicalSkills?.automationTestingTools?.length ? technicalSkills.automationTestingTools.join(", ") : null;
+      case "apiTestingTools":
+        return technicalSkills?.apiTestingTools?.length ? technicalSkills.apiTestingTools.join(", ") : null;
+      case "databaseSkills":
+        return technicalSkills?.databaseSkills?.length ? technicalSkills.databaseSkills.join(", ") : null;
+      case "manualTestingExperience":
+        return nonEmpty(technicalSkills?.manualTestingExperience);
+      case "automationTestingExperience":
+        return nonEmpty(technicalSkills?.automationTestingExperience);
+      case "apiTestingExperience":
+        return nonEmpty(technicalSkills?.apiTestingExperience);
+      case "seleniumExperience":
+        return nonEmpty(technicalSkills?.seleniumExperience);
+      case "playwrightExperience":
+        return nonEmpty(technicalSkills?.playwrightExperience);
+      case "cypressExperience":
+        return nonEmpty(technicalSkills?.cypressExperience);
+      case "sqlExperience":
+        return nonEmpty(technicalSkills?.sqlExperience);
+      case "skillSummary":
+        return nonEmpty(technicalSkills?.skillSummary) ?? (allSkillsList.length ? allSkillsList.join(", ") : null);
+      // ── Education ─────────────────────────────────────────────────────────
+      case "highestQualification":
+        return nonEmpty(educationSummary?.highestQualification) ?? nonEmpty(educationSummary?.degree) ?? nonEmpty(education[0]?.degree);
+      case "educationDegree":
+        return nonEmpty(educationSummary?.degree) ?? nonEmpty(education[0]?.degree);
+      case "educationLevel":
+        return nonEmpty(educationSummary?.educationLevel) ?? nonEmpty(education[0]?.educationLevel);
+      case "fieldOfStudy":
+        return nonEmpty(educationSummary?.fieldOfStudy) ?? nonEmpty(education[0]?.fieldOfStudy);
+      case "specialization":
+        return nonEmpty(educationSummary?.specialization) ?? nonEmpty(education[0]?.specialization);
+      case "educationSchool":
+        return nonEmpty(educationSummary?.institutionName) ?? nonEmpty(educationSummary?.collegeName) ?? nonEmpty(education[0]?.institution);
+      case "collegeName":
+        return nonEmpty(educationSummary?.collegeName) ?? nonEmpty(education[0]?.collegeName) ?? nonEmpty(education[0]?.institution);
+      case "universityName":
+        return nonEmpty(educationSummary?.universityName) ?? nonEmpty(education[0]?.universityName) ?? nonEmpty(education[0]?.institution);
+      case "educationStartYear":
+        return nonEmpty(educationSummary?.educationStartYear) ?? (education[0]?.startDate ? education[0].startDate.slice(0, 4) : null);
+      case "educationGradYear":
+        return nonEmpty(educationSummary?.graduationYear) ?? nonEmpty(educationSummary?.yearOfPassing) ?? nonEmpty(educationSummary?.educationEndYear) ?? (education[0]?.endDate ? education[0].endDate.slice(0, 4) : null);
+      case "cgpa":
+        return nonEmpty(educationSummary?.cgpa) ?? nonEmpty(education[0]?.cgpa);
+      case "percentage":
+        return nonEmpty(educationSummary?.percentage) ?? nonEmpty(education[0]?.percentage);
+      case "academicProjects":
+        return nonEmpty(educationSummary?.academicProjects);
+      case "certifications":
+        return nonEmpty(educationSummary?.certifications);
+      // ── Compensation ──────────────────────────────────────────────────────
+      case "currentSalary":
+        return nonEmpty(compensation?.currentSalary) ?? nonEmpty(compensation?.currentAnnualCtc) ?? nonEmpty(compensation?.currentCtc);
+      case "currentCtc":
+        return nonEmpty(compensation?.currentCtc) ?? nonEmpty(compensation?.currentAnnualCtc) ?? nonEmpty(compensation?.currentSalary);
+      case "currentMonthlySalary":
+        return nonEmpty(compensation?.currentMonthlySalary);
       case "expectedSalary": {
+        const compVal = nonEmpty(compensation?.expectedSalary) ?? nonEmpty(compensation?.expectedCtc) ?? nonEmpty(compensation?.expectedAnnualCtc);
+        if (compVal) return compVal;
         const val = (preferences.desiredSalary ?? "").trim();
         if (!val) return null;
         if (!options.allowDefaultPreferences && val === DEFAULT_UNCONFIGURED_SALARY) {
@@ -1743,6 +3116,101 @@ ${text}`;
         }
         return val;
       }
+      case "expectedMonthlySalary":
+        return nonEmpty(compensation?.expectedMonthlySalary);
+      case "salaryCurrency":
+        return nonEmpty(compensation?.salaryCurrency) ?? nonEmpty(preferences.currency);
+      case "salaryNegotiable":
+        return compensation?.salaryNegotiable !== void 0 ? compensation.salaryNegotiable ? "Yes" : "No" : null;
+      // ── Work Authorization & Availability ─────────────────────────────────
+      case "workAuth":
+        return nonEmpty(workAuthorizationDetails?.workAuthorizationStatus) ?? nonEmpty(preferences.workAuthorization);
+      case "authorizedToWork":
+        return workAuthorizationDetails?.authorizedToWork !== void 0 ? workAuthorizationDetails.authorizedToWork ? "Yes" : "No" : null;
+      case "visaStatus":
+        return nonEmpty(workAuthorizationDetails?.visaStatus);
+      case "requiresSponsorship": {
+        const req = workAuthorizationDetails?.requireVisaSponsorship ?? preferences.requiresSponsorship;
+        return req ? "Yes" : "No";
+      }
+      case "validPassport":
+        return workAuthorizationDetails?.validPassport !== void 0 ? workAuthorizationDetails.validPassport ? "Yes" : "No" : null;
+      case "backgroundVerification":
+        return workAuthorizationDetails?.willingToUndergoBackgroundVerification !== void 0 ? workAuthorizationDetails.willingToUndergoBackgroundVerification ? "Yes" : "No" : null;
+      case "noticePeriod": {
+        const profNotice = nonEmpty(professional?.noticePeriod);
+        if (profNotice) return profNotice;
+        const val = (preferences.noticePeriod ?? "").trim();
+        if (!val) return null;
+        if (!options.allowDefaultPreferences && val === DEFAULT_UNCONFIGURED_NOTICE) {
+          return null;
+        }
+        return val;
+      }
+      case "noticePeriodDays":
+        return nonEmpty(professional?.noticePeriodDays);
+      case "servingNoticePeriod":
+        return professional?.servingNoticePeriod !== void 0 ? professional.servingNoticePeriod ? "Yes" : "No" : null;
+      case "availableToJoin":
+        return nonEmpty(professional?.availableToJoin) ?? nonEmpty(professional?.noticePeriod);
+      case "immediateJoiner":
+        return professional?.immediateJoiner !== void 0 ? professional.immediateJoiner ? "Yes" : "No" : null;
+      case "expectedJoiningDate":
+        return nonEmpty(professional?.expectedJoiningDate);
+      case "lastWorkingDate":
+        return nonEmpty(professional?.lastWorkingDate);
+      // ── Job Preferences ───────────────────────────────────────────────────
+      case "preferredJobRole":
+        return nonEmpty(preferences.preferredJobRole) ?? (preferences.jobTitles?.[0] || null);
+      case "preferredLocation":
+        return preferences.preferredLocations?.length ? preferences.preferredLocations.join(", ") : null;
+      case "willingToRelocate":
+        return preferences.willingToRelocate ? "Yes" : "No";
+      case "openToRemote":
+        return preferences.openToRemote ? "Yes" : "No";
+      case "preferredWorkMode":
+        return nonEmpty(preferences.preferredWorkMode);
+      case "preferredShift":
+        return nonEmpty(preferences.preferredShift);
+      case "willingToWorkNightShifts":
+        return preferences.willingToWorkNightShifts !== void 0 ? preferences.willingToWorkNightShifts ? "Yes" : "No" : null;
+      case "willingToTravel":
+        return preferences.willingToTravel !== void 0 ? preferences.willingToTravel ? "Yes" : "No" : null;
+      case "interviewAvailability":
+        return nonEmpty(preferences.interviewAvailability);
+      // ── HR Questions ──────────────────────────────────────────────────────
+      case "tellMeAboutYourself":
+        return nonEmpty(hrQuestions?.tellMeAboutYourself) ?? nonEmpty(personal.bio);
+      case "professionalSummary":
+        return nonEmpty(hrQuestions?.professionalSummary) ?? nonEmpty(personal.bio);
+      case "careerObjective":
+        return nonEmpty(hrQuestions?.careerObjective);
+      case "whyShouldWeHireYou":
+        return nonEmpty(hrQuestions?.whyShouldWeHireYou);
+      case "whyInterestedInRole":
+        return nonEmpty(hrQuestions?.whyInterestedInRole);
+      case "whyJoinCompany":
+        return nonEmpty(hrQuestions?.whyJoinCompany);
+      case "whyLookingForChange":
+        return nonEmpty(hrQuestions?.whyLookingForChange);
+      case "strengths":
+        return nonEmpty(hrQuestions?.strengths);
+      case "weaknesses":
+        return nonEmpty(hrQuestions?.weaknesses);
+      case "careerGoals":
+        return nonEmpty(hrQuestions?.careerGoals);
+      case "greatestAchievement":
+        return nonEmpty(hrQuestions?.greatestAchievement);
+      case "relevantProjectExperience":
+        return nonEmpty(hrQuestions?.relevantProjectExperience) ?? nonEmpty(educationSummary?.academicProjects);
+      case "problemSolvingExperience":
+        return nonEmpty(hrQuestions?.problemSolvingExperience);
+      case "additionalInformation":
+        return nonEmpty(hrQuestions?.additionalInformation);
+      case "coverLetter":
+        return nonEmpty(hrQuestions?.coverLetter);
+      case "recruiterMessage":
+        return nonEmpty(hrQuestions?.recruiterMessage);
       default:
         return null;
     }
@@ -1780,6 +3248,9 @@ ${text}`;
           failedFields: 0,
           manualAttentionFields: 0
         },
+        unmatchedCount: 0,
+        unavailableCount: 0,
+        unmatchedFields: [],
         canUndo: canUndoAutofill(),
         message: "No document available to scan."
       };
@@ -1813,19 +3284,36 @@ ${text}`;
     }
     isAutofillRunning = true;
     try {
-      const elements = Array.from(
+      const hasCustomQueryOnly = typeof rootNode.querySelectorAll === "function" && typeof rootNode.nodeType !== "number";
+      const elements = hasCustomQueryOnly ? Array.from(
         rootNode.querySelectorAll(
           "input, textarea, select"
         )
-      );
+      ) : queryFormControlsIncludingShadowDom(rootNode);
+      const classifyOpts = {
+        allowRadioCheckbox: options.allowRadioCheckbox ?? true,
+        allowPersonalDemographics: options.allowPersonalDemographics ?? false
+      };
       const filledFields = [];
       const reviewItems = [];
       const newUndoEntries = [];
+      const unmatchedFields = [];
+      const debugLogs = [];
+      const handledRadioGroups = /* @__PURE__ */ new Set();
+      const preCheckedRadioGroups = /* @__PURE__ */ new Set();
+      for (const el of elements) {
+        const iType = (el.type || "").toLowerCase();
+        const rName = el.name || "";
+        if (iType === "radio" && rName && el.checked) {
+          preCheckedRadioGroups.add(rName);
+        }
+      }
       scannedFieldRegistry.clear();
       let detectedCount = 0;
       let skippedCount = 0;
       let failedCount = 0;
       let manualAttentionCount = 0;
+      let unavailableCount = 0;
       for (const el of elements) {
         if (typeof el.closest === "function" && el.closest("#applymate-extension-root")) {
           continue;
@@ -1836,11 +3324,31 @@ ${text}`;
         if (isHiddenOrHoneypot(el)) {
           continue;
         }
-        const classification = classifyFieldForPlatform(el, activePlatform);
-        if (!classification) continue;
+        const tag = (el.tagName || "").toUpperCase();
+        const inputType = (el.type || "text").toLowerCase();
+        if (tag === "BUTTON" || ["hidden", "submit", "reset", "button", "file", "image"].includes(inputType)) {
+          continue;
+        }
+        const classification = classifyFieldForPlatform(el, activePlatform, classifyOpts);
+        if (!classification) {
+          if (inputType !== "password") {
+            const labelCue = el.getAttribute?.("aria-label") || el.placeholder || el.name || el.id || "Unlabeled field";
+            unmatchedFields.push({
+              label: labelCue,
+              name: el.name || "",
+              id: el.id || "",
+              inputType: tag === "SELECT" ? "select" : tag === "TEXTAREA" ? "textarea" : inputType
+            });
+            debugLogs.push(`Unmatched ${tag.toLowerCase()}[type=${inputType}] "${labelCue}"`);
+          }
+          continue;
+        }
+        const radioName = inputType === "radio" ? el.name || "" : "";
+        if (radioName && handledRadioGroups.has(radioName)) {
+          continue;
+        }
         const fieldId = `am-field-${detectedCount}`;
         detectedCount++;
-        const tag = (el.tagName || "").toUpperCase();
         const suggested = resolveValueForField(classification.type, profile, {
           ...options,
           allowDefaultPreferences: true
@@ -1863,10 +3371,11 @@ ${text}`;
           scannedFieldRegistry.set(fieldId, { element: el, classification, reviewItem: item });
           continue;
         }
-        if (!isFieldEmpty(el)) {
+        if (!isFieldEmpty(el) || radioName && preCheckedRadioGroups.has(radioName)) {
+          if (radioName) handledRadioGroups.add(radioName);
           skippedCount++;
           highlightField(el, "skipped");
-          const currentVal = tag === "SELECT" ? el.options?.[el.selectedIndex]?.text ?? "" : el.value ?? "";
+          const currentVal = tag === "SELECT" ? el.options?.[el.selectedIndex]?.text ?? "" : inputType === "checkbox" || inputType === "radio" ? "Selected" : el.value ?? "";
           const item = {
             fieldId,
             fieldType: classification.type,
@@ -1884,8 +3393,10 @@ ${text}`;
         }
         const value = resolveValueForField(classification.type, profile, options);
         if (!value) {
+          if (radioName) handledRadioGroups.add(radioName);
           const isPref = classification.type === "expectedSalary" || classification.type === "noticePeriod";
           if (isPref) manualAttentionCount++;
+          unavailableCount++;
           skippedCount++;
           highlightField(el, "skipped");
           const item = {
@@ -1903,17 +3414,135 @@ ${text}`;
           continue;
         }
         const prevValue = tag === "SELECT" ? "" : el.value ?? "";
+        const prevChecked = Boolean(el.checked);
         const prevSelectedIndex = tag === "SELECT" ? el.selectedIndex ?? 0 : -1;
         try {
-          if (tag === "INPUT" || tag === "TEXTAREA") {
-            setNativeValue(el, value);
+          if (inputType === "radio") {
+            const radioEl = el;
+            const groupRadios = radioName ? elements.filter(
+              (cand) => (cand.type || "").toLowerCase() === "radio" && cand.name === radioName
+            ) : [radioEl];
+            const matchingRadio = groupRadios.find((r) => doesRadioMatchValue(r, value));
+            if (radioName) handledRadioGroups.add(radioName);
+            if (matchingRadio) {
+              matchingRadio.checked = true;
+              dispatchInputEvents(matchingRadio);
+              highlightField(matchingRadio, "success");
+              newUndoEntries.push({
+                element: matchingRadio,
+                tag,
+                inputType,
+                prevValue: "",
+                prevChecked: false,
+                prevSelectedIndex: -1
+              });
+              filledFields.push({
+                fieldType: classification.type,
+                fieldName: classification.label,
+                valueFilled: value,
+                success: true
+              });
+              const item = {
+                fieldId,
+                fieldType: classification.type,
+                fieldName: classification.label,
+                status: "filled",
+                confidence: classification.confidence,
+                ambiguous: false,
+                valueFilled: value,
+                reason: "Selected matching radio option"
+              };
+              reviewItems.push(item);
+              scannedFieldRegistry.set(fieldId, { element: matchingRadio, classification, reviewItem: item });
+            } else {
+              failedCount++;
+              highlightField(el, "error");
+              debugLogs.push(`Radio mismatch for ${classification.label}: "${value}"`);
+              const item = {
+                fieldId,
+                fieldType: classification.type,
+                fieldName: classification.label,
+                status: "failed",
+                confidence: classification.confidence,
+                ambiguous: false,
+                suggestedValue: value,
+                reason: `No matching radio option for "${value}"`
+              };
+              reviewItems.push(item);
+              scannedFieldRegistry.set(fieldId, { element: el, classification, reviewItem: item });
+            }
+          } else if (inputType === "checkbox") {
+            const boolVal = normalizeBooleanAnswer(value);
+            if (boolVal === null) {
+              skippedCount++;
+              unavailableCount++;
+              highlightField(el, "skipped");
+              const item = {
+                fieldId,
+                fieldType: classification.type,
+                fieldName: classification.label,
+                status: "manual_attention",
+                confidence: classification.confidence,
+                ambiguous: false,
+                suggestedValue: value,
+                reason: "Checkbox value requires manual confirmation"
+              };
+              reviewItems.push(item);
+              scannedFieldRegistry.set(fieldId, { element: el, classification, reviewItem: item });
+            } else {
+              const cb = el;
+              if (cb.checked !== boolVal) {
+                cb.checked = boolVal;
+                dispatchInputEvents(cb);
+              }
+              highlightField(cb, "success");
+              newUndoEntries.push({
+                element: cb,
+                tag,
+                inputType,
+                prevValue: "",
+                prevChecked,
+                prevSelectedIndex: -1
+              });
+              filledFields.push({
+                fieldType: classification.type,
+                fieldName: classification.label,
+                valueFilled: boolVal ? "Checked" : "Unchecked",
+                success: true
+              });
+              const item = {
+                fieldId,
+                fieldType: classification.type,
+                fieldName: classification.label,
+                status: "filled",
+                confidence: classification.confidence,
+                ambiguous: false,
+                valueFilled: boolVal ? "Yes" : "No",
+                reason: "Updated checkbox from profile"
+              };
+              reviewItems.push(item);
+              scannedFieldRegistry.set(fieldId, { element: cb, classification, reviewItem: item });
+            }
+          } else if (tag === "INPUT" || tag === "TEXTAREA") {
+            const formatted = formatValueForControl(
+              el,
+              value
+            );
+            setNativeValue(el, formatted);
             dispatchInputEvents(el);
             highlightField(el, "success");
-            newUndoEntries.push({ element: el, tag, prevValue, prevSelectedIndex });
+            newUndoEntries.push({
+              element: el,
+              tag,
+              inputType,
+              prevValue,
+              prevChecked,
+              prevSelectedIndex
+            });
             filledFields.push({
               fieldType: classification.type,
               fieldName: classification.label,
-              valueFilled: value,
+              valueFilled: formatted,
               success: true
             });
             const item = {
@@ -1923,7 +3552,7 @@ ${text}`;
               status: "filled",
               confidence: classification.confidence,
               ambiguous: false,
-              valueFilled: value,
+              valueFilled: formatted,
               reason: "Autofilled from profile"
             };
             reviewItems.push(item);
@@ -1933,7 +3562,14 @@ ${text}`;
             if (selected) {
               dispatchInputEvents(el);
               highlightField(el, "success");
-              newUndoEntries.push({ element: el, tag, prevValue, prevSelectedIndex });
+              newUndoEntries.push({
+                element: el,
+                tag,
+                inputType: "select",
+                prevValue,
+                prevChecked: false,
+                prevSelectedIndex
+              });
               filledFields.push({
                 fieldType: classification.type,
                 fieldName: classification.label,
@@ -1955,6 +3591,7 @@ ${text}`;
             } else {
               failedCount++;
               highlightField(el, "error");
+              debugLogs.push(`Select mismatch for ${classification.label}: "${value}"`);
               const item = {
                 fieldId,
                 fieldType: classification.type,
@@ -1971,9 +3608,10 @@ ${text}`;
           } else {
             skippedCount++;
           }
-        } catch {
+        } catch (err) {
           failedCount++;
           highlightField(el, "error");
+          debugLogs.push(`Write error for ${classification.label}: ${err instanceof Error ? err.message : "unknown"}`);
           const item = {
             fieldId,
             fieldType: classification.type,
@@ -2007,6 +3645,10 @@ ${text}`;
         filledFields,
         fields: reviewItems,
         summary,
+        unmatchedCount: unmatchedFields.length,
+        unavailableCount,
+        unmatchedFields,
+        debugLogs,
         canUndo: undoStack.length > 0,
         duplicatePrevented: false,
         message
@@ -2027,6 +3669,13 @@ ${text}`;
       };
     }
     const { element: el, classification, reviewItem } = entry;
+    if ("isConnected" in el && el.isConnected === false) {
+      scannedFieldRegistry.delete(fieldId);
+      return {
+        success: false,
+        message: "Field is no longer attached to the page. Try rerunning detection."
+      };
+    }
     const value = customValue !== void 0 && customValue.trim() !== "" ? customValue.trim() : resolveValueForField(classification.type, profile, {
       allowDefaultPreferences: true
     });
@@ -2037,11 +3686,43 @@ ${text}`;
       };
     }
     const tag = (el.tagName || "").toUpperCase();
+    const inputType = (el.type || "text").toLowerCase();
     const prevValue = tag === "SELECT" ? "" : el.value ?? "";
+    const prevChecked = Boolean(el.checked);
     const prevSelectedIndex = tag === "SELECT" ? el.selectedIndex ?? 0 : -1;
     try {
-      if (tag === "INPUT" || tag === "TEXTAREA") {
-        setNativeValue(el, value);
+      const radioSiblingsToUndo = [];
+      if (inputType === "checkbox" || inputType === "radio") {
+        const boolVal = inputType === "radio" ? true : normalizeBooleanAnswer(value) ?? true;
+        if (inputType === "radio" && boolVal) {
+          const name = el.name;
+          const formScope = el.form ?? (typeof document !== "undefined" ? document : null);
+          if (name && formScope && typeof formScope.querySelectorAll === "function") {
+            for (const sibling of Array.from(
+              formScope.querySelectorAll("input[type='radio']")
+            )) {
+              if (sibling !== el && sibling.name === name && sibling.checked) {
+                radioSiblingsToUndo.push({
+                  element: sibling,
+                  tag: "INPUT",
+                  inputType: "radio",
+                  prevValue: sibling.value ?? "",
+                  prevChecked: true,
+                  prevSelectedIndex: -1
+                });
+              }
+            }
+          }
+        }
+        el.checked = boolVal;
+        dispatchInputEvents(el);
+        highlightField(el, "success");
+      } else if (tag === "INPUT" || tag === "TEXTAREA") {
+        const formatted = formatValueForControl(
+          el,
+          value
+        );
+        setNativeValue(el, formatted);
         dispatchInputEvents(el);
         highlightField(el, "success");
       } else if (tag === "SELECT") {
@@ -2058,7 +3739,10 @@ ${text}`;
       } else {
         return { success: false, message: "Unsupported element type." };
       }
-      undoStack.push({ element: el, tag, prevValue, prevSelectedIndex });
+      for (const siblingUndo of radioSiblingsToUndo) {
+        undoStack.push(siblingUndo);
+      }
+      undoStack.push({ element: el, tag, inputType, prevValue, prevChecked, prevSelectedIndex });
       const updatedItem = {
         ...reviewItem,
         status: "filled",
@@ -2088,10 +3772,13 @@ ${text}`;
       };
     }
     let restoredCount = 0;
-    for (const item of undoStack) {
+    for (let i = undoStack.length - 1; i >= 0; i--) {
+      const item = undoStack[i];
       try {
         if (item.tag === "SELECT") {
           item.element.selectedIndex = item.prevSelectedIndex;
+        } else if (item.inputType === "checkbox" || item.inputType === "radio") {
+          item.element.checked = item.prevChecked;
         } else {
           setNativeValue(
             item.element,
@@ -2124,7 +3811,17 @@ ${text}`;
   var globalOutsideClickBound = false;
   var awaitingConfirmFill = false;
   var extensionSettings = { ...DEFAULT_EXTENSION_SETTINGS };
-  var currentFormDetection = detectApplicationForm();
+  var currentFormDetection = {
+    detected: false,
+    platform: "None",
+    fieldsCount: 0,
+    hasResumeUpload: false,
+    detectedFields: [],
+    classifiedTypes: [],
+    confidence: "none"
+  };
+  var isObserverActive = false;
+  var clickRescanTimer = null;
   async function refreshExtensionSettings() {
     try {
       const res = await ext.runtime.sendMessage({ type: "GET_SETTINGS" });
@@ -2754,7 +4451,8 @@ ${text}`;
       }
     }
   }
-  async function triggerAutofill() {
+  async function triggerAutofill(options = {}) {
+    const emitEventLog = options.emitEventLog ?? true;
     let profile = null;
     try {
       const res = await ext.runtime.sendMessage({ type: "GET_PROFILE" });
@@ -2764,9 +4462,16 @@ ${text}`;
     } catch {
     }
     const profileToUse = profile ?? DEFAULT_PROFILE;
-    const result = executeAutofill(profileToUse);
+    await refreshExtensionSettings();
+    const result = executeAutofill(profileToUse, {
+      allowPersonalDemographics: Boolean(extensionSettings.allowPersonalDemographics),
+      allowRadioCheckbox: true
+    });
+    if (result.debugLogs?.length) {
+      console.debug("[ApplyMate Autofill Debug]", result.debugLogs);
+    }
     displayAutofillFeedback(result);
-    if (!result.duplicatePrevented) {
+    if (emitEventLog && !result.duplicatePrevented) {
       try {
         ext.runtime.sendMessage({
           type: "EVENT_LOG",
@@ -2895,16 +4600,39 @@ ${text}`;
     renderUI(pageSnapshot);
     reportToBackground(pageSnapshot);
   }
-  void refreshExtensionSettings().then(() => {
-    if (document.readyState !== "loading") {
-      initApplyMate();
+  function syncObserverState() {
+    const shouldObserve = extensionSettings.showFloatingButton && extensionSettings.autoDetect;
+    if (shouldObserve && !isObserverActive) {
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true
+      });
+      isObserverActive = true;
+    } else if (!shouldObserve && isObserverActive) {
+      observer.disconnect();
+      isObserverActive = false;
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+      if (clickRescanTimer) {
+        clearTimeout(clickRescanTimer);
+        clickRescanTimer = null;
+      }
     }
-  });
+  }
+  function bootstrapApplyMate() {
+    void refreshExtensionSettings().then(() => {
+      syncObserverState();
+      initApplyMate();
+    });
+  }
   if (ext.storage?.onChanged?.addListener) {
     ext.storage.onChanged.addListener((changes, areaName) => {
       if (areaName !== "local" || !changes[EXTERNAL_SETTINGS_KEY]) return;
       extensionSettings = normalizeExtensionSettings(changes[EXTERNAL_SETTINGS_KEY].newValue);
       awaitingConfirmFill = false;
+      syncObserverState();
       if (!extensionSettings.showFloatingButton) {
         document.getElementById(HOST_ID)?.remove();
         shadowRoot = null;
@@ -2914,16 +4642,16 @@ ${text}`;
     });
   }
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      void refreshExtensionSettings().then(() => initApplyMate());
-    });
+    document.addEventListener("DOMContentLoaded", bootstrapApplyMate, { once: true });
   } else {
-    initApplyMate();
+    bootstrapApplyMate();
   }
   var debounceTimer = null;
   function handleDomChange() {
+    if (!extensionSettings.showFloatingButton || !extensionSettings.autoDetect) return;
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
+      debounceTimer = null;
       const prevDetected = currentFormDetection.detected;
       const prevFieldsCount = currentFormDetection.fieldsCount;
       const prevTypesSig = currentFormDetection.classifiedTypes.join(",");
@@ -2956,12 +4684,17 @@ ${text}`;
   document.addEventListener(
     "click",
     (e) => {
+      if (!extensionSettings.showFloatingButton || !extensionSettings.autoDetect) return;
       const target = e.target;
       const btn = target?.closest?.("button, [role='button'], input[type='button']");
       if (!btn || btn.closest(`#${HOST_ID}`)) return;
       const label = (btn.textContent || btn.getAttribute("aria-label") || btn.value || "").toLowerCase().trim();
       if (/\b(next|continue|save\s*and\s*continue|proceed|review)\b/.test(label)) {
-        setTimeout(handleDomChange, 450);
+        if (clickRescanTimer) clearTimeout(clickRescanTimer);
+        clickRescanTimer = setTimeout(() => {
+          clickRescanTimer = null;
+          handleDomChange();
+        }, 450);
       }
     },
     { capture: true }
@@ -2969,14 +4702,10 @@ ${text}`;
   window.addEventListener("popstate", handleDomChange);
   window.addEventListener("hashchange", handleDomChange);
   var observer = new MutationObserver((mutations) => {
-    if (!extensionSettings.autoDetect) return;
+    if (!extensionSettings.showFloatingButton || !extensionSettings.autoDetect) return;
     if (mutationHasFormControls(mutations)) {
       handleDomChange();
     }
-  });
-  observer.observe(document.documentElement, {
-    childList: true,
-    subtree: true
   });
   ext.runtime.onMessage.addListener(
     (message, _sender, sendResponse) => {
@@ -2994,9 +4723,17 @@ ${text}`;
           });
           return false;
         }
+        const isSafeVisibleTextarea = (ta) => {
+          if (ta.disabled || ta.readOnly) return false;
+          if (ta.closest("#applymate-extension-root")) return false;
+          if (isHiddenOrHoneypot(ta)) return false;
+          const meta = extractFieldMetadata(ta);
+          if (shouldSkipElement(meta)) return false;
+          return true;
+        };
         const active = document.activeElement;
-        const target = active && active.tagName === "TEXTAREA" && !active.closest("#applymate-extension-root") ? active : Array.from(document.querySelectorAll("textarea")).find(
-          (ta) => !ta.disabled && !ta.readOnly && !ta.closest("#applymate-extension-root")
+        const target = active && active.tagName === "TEXTAREA" && isSafeVisibleTextarea(active) ? active : Array.from(document.querySelectorAll("textarea")).find(
+          isSafeVisibleTextarea
         );
         if (!target) {
           sendResponse({
@@ -3066,7 +4803,7 @@ ${text}`;
         return true;
       }
       if (message.type === "TRIGGER_AUTOFILL") {
-        triggerAutofill().then((res) => {
+        triggerAutofill({ emitEventLog: false }).then((res) => {
           const response = {
             type: "AUTOFILL_RES",
             payload: res

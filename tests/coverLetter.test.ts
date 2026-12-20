@@ -101,3 +101,25 @@ test("generateCoverLetter falls back to local generator when no API key is confi
   }
 });
 
+test("validateCoverLetterRequest sanitizes malformed nested profile fields safely", () => {
+  const res = validateCoverLetterRequest({
+    format: "cover_letter",
+    profile: {
+      personal: { firstName: "Alex", email: "alex@example.com" },
+      skills: ["Playwright", null],
+      experience: [null],
+      education: [42],
+    },
+    jobContext: {
+      companyName: "Acme",
+      jobDescription: 12345,
+    },
+  });
+  assert.strictEqual(res.valid, true);
+  if (!res.valid) return;
+
+  const letter = generateLocalCoverLetter(res.data);
+  assert.ok(letter.content.includes("Alex"));
+  assert.ok(letter.content.includes("alex@example.com"));
+});
+

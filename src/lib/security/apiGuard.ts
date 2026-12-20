@@ -61,10 +61,10 @@ export async function guardApiRequest(
   }
 
   const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const originKey = req.headers.get("origin") || clientIp;
+  const originTag = req.headers.get("origin")?.trim() || "same-origin";
   const limiter = options.limiter ?? defaultApiRateLimiter;
   const decision = limiter.check(
-    `${options.rateLimitKey}:${originKey}`,
+    `${options.rateLimitKey}:${clientIp}:${originTag}`,
     options.maxRequestsPerMinute ?? 30,
     60_000
   );

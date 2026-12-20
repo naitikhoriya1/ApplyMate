@@ -29,6 +29,7 @@ import {
   classifyFormField,
   extractFieldMetadata,
   shouldSkipElement,
+  type ClassifyFieldOptions,
 } from "./fieldClassifier.ts";
 
 export interface SiteAdapter {
@@ -311,10 +312,11 @@ export function getSiteAdapter(platform: JobPlatform): SiteAdapter {
  */
 export function classifyFieldForPlatform(
   el: HTMLElement,
-  platform: JobPlatform
+  platform: JobPlatform,
+  options: ClassifyFieldOptions = {}
 ): ClassifiedFieldInfo | null {
   const meta = extractFieldMetadata(el);
-  if (shouldSkipElement(meta)) return null;
+  if (shouldSkipElement(meta, options)) return null;
 
   const adapter = getSiteAdapter(platform);
   if (adapter.classifyElementHint) {
@@ -322,6 +324,6 @@ export function classifyFieldForPlatform(
     if (siteMatch) return siteMatch;
   }
 
-  return classifyFormField(el);
+  return classifyFormField(el, options);
 }
 

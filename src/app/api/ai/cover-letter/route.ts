@@ -26,6 +26,14 @@ export async function POST(req: Request) {
     );
   }
 
-  const result = await generateCoverLetter(validation.data);
-  return NextResponse.json(result, { headers: corsHeaders });
+  try {
+    const result = await generateCoverLetter(validation.data);
+    return NextResponse.json(result, { headers: corsHeaders });
+  } catch (err) {
+    console.error("[ApplyMate Cover Letter] Generation failed:", err);
+    return NextResponse.json(
+      { error: "Failed to generate cover letter." },
+      { status: 500, headers: corsHeaders }
+    );
+  }
 }

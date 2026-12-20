@@ -44,6 +44,7 @@ const ROUTABLE_INTERNAL_TYPES = new Set<string>([
   "GET_EVENT_LOG",
   "SETTINGS_SYNC_PUSH",
   "PROFILE_SYNC_PUSH",
+  "SAVE_PROFILE",
 ]);
 
 // In-memory tab cache & storage-backed event-log buffer for Dashboard pull sync
@@ -51,13 +52,18 @@ const tabPageInfo = new Map<number, PageInfoPayload>();
 const eventLogQueue = new EventLogQueue((events) => {
   void writeExtensionStorage({ [EXTERNAL_EVENT_LOGS_KEY]: events }).catch(() => {});
 });
-let eventLogHydrated = false;
+let eventLogHydrationPromise: Promise<void> | null = null;
 
 async function ensureEventLogHydrated(): Promise<void> {
-  if (eventLogHydrated) return;
-  eventLogHydrated = true;
-  const data = await readExtensionStorage(EXTERNAL_EVENT_LOGS_KEY);
-  eventLogQueue.hydrate(data?.[EXTERNAL_EVENT_LOGS_KEY]);
+  if (!eventLogHydrationPromise) {
+    eventLogHydrationPromise = (async () => {
+      const data = await readExtensionStorage(EXTERNAL_EVENT_LOGS_KEY);
+      eventLogQueue.hydrate(data?.[EXTERNAL_EVENT_LOGS_KEY]);
+    })().catch(() => {
+      eventLogHydrationPromise = null;
+    });
+  }
+  await eventLogHydrationPromise;
 }
 
 function writeExtensionStorage(items: Record<string, unknown>): Promise<void> {

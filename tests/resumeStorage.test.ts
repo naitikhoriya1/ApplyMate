@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ResumeStorageService,
   validatePdfFile,
+  hasPdfMagicBytes,
   formatFileSize,
   MAX_RESUME_SIZE_BYTES,
 } from "../src/lib/storage/resumeStorage.ts";
@@ -202,5 +203,19 @@ test("ResumeStorageService stores, retrieves, replaces, switches active, and del
   } finally {
     (globalThis as { localStorage?: unknown }).localStorage = origLocalStorage;
   }
+});
+
+test("hasPdfMagicBytes and saveResume reject spoofed non-PDF payloads", async () => {
+  const validBuf = new TextEncoder().encode("%PDF-1.7 hello").buffer;
+  const fakeBuf = new TextEncoder().encode("<html>not a pdf</html>").buffer;
+
+  assert.strictEqual(hasPdfMagicBytes(validBuf), true);
+  assert.strictEqual(hasPdfMagicBytes(fakeBuf), false);
+
+  const service = new ResumeStorageService(createMockIDBFactory());
+  await assert.rejects(
+    () => service.saveResume(makeMockPdfFile("spoofed.pdf", "<html>not a pdf</html>")),
+    /valid PDF header/i
+  );
 });
 

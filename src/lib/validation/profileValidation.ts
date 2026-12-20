@@ -66,6 +66,9 @@ export function validateSocial(
   if (data.portfolio && !isValidHttpUrl(data.portfolio))
     errors.portfolio = "Enter a valid http:// or https:// URL.";
 
+  if (data.personalWebsite && !isValidHttpUrl(data.personalWebsite))
+    errors.personalWebsite = "Enter a valid http:// or https:// URL.";
+
   return errors;
 }
 
@@ -157,6 +160,19 @@ export function validatePreferences(
   }
 
   return errors;
+}
+
+export function validateNumericField(
+  value: string | undefined,
+  opts: { min?: number; max?: number; label: string }
+): string | undefined {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return undefined;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num)) return `${opts.label} must be a valid number.`;
+  if (opts.min !== undefined && num < opts.min) return `${opts.label} must be at least ${opts.min}.`;
+  if (opts.max !== undefined && num > opts.max) return `${opts.label} must be at most ${opts.max}.`;
+  return undefined;
 }
 
 /** Returns true when an errors object is empty (no validation failures). */

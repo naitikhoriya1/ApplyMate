@@ -33,6 +33,8 @@ export type MessageType =
   | "SETTINGS_SYNC_RES"   // background → dashboard: settings sync ack/error
   | "GET_SETTINGS"        // content/popup → background: read persisted extension settings
   | "GET_SETTINGS_RES"    // background → content/popup: settings response
+  | "SAVE_PROFILE"        // extension options/popup → background: persist CandidateProfile locally
+  | "SAVE_PROFILE_RES"    // background → extension options/popup: save ack
   | "PING"                // health check
   | "PONG";               // health check response
 
@@ -52,36 +54,127 @@ export type SemanticFieldType =
   // ── Personal identity ───────────────────────────────────────────────────
   | "fullName"
   | "firstName"
+  | "middleName"
   | "lastName"
   | "email"
   | "phone"
-  // ── Location ────────────────────────────────────────────────────────────
+  | "countryCode"
+  | "dateOfBirth"
+  | "gender"
+  | "nationality"
+  | "maritalStatus"
+  // ── Location & Address ──────────────────────────────────────────────────
   | "city"
   | "state"
   | "country"
   | "postalCode"
   | "location"           // generic "current location" field
+  | "currentAddress"
+  | "permanentAddress"
+  | "houseNumber"
+  | "streetName"
+  | "sameAsPermanent"
   // ── Professional ────────────────────────────────────────────────────────
   | "currentTitle"
+  | "currentDesignation"
   | "currentCompany"
+  | "currentEmploymentStatus"
   | "previousCompany"
+  | "previousJobTitle"
+  | "previousEmploymentDescription"
   | "experience"
+  | "relevantExperience"
+  | "experienceYears"
+  | "experienceMonths"
+  | "internshipExperience"
   // ── Social / Links ──────────────────────────────────────────────────────
   | "resumeLink"
   | "linkedin"
   | "github"
   | "portfolio"
-  // ── Narrative ───────────────────────────────────────────────────────────
+  | "personalWebsite"
+  // ── Narrative & Skills ──────────────────────────────────────────────────
   | "bio"
   | "skills"
+  | "primarySkills"
+  | "secondarySkills"
+  | "programmingLanguages"
+  | "frameworks"
+  | "testingTools"
+  | "automationTestingTools"
+  | "apiTestingTools"
+  | "databaseSkills"
+  | "manualTestingExperience"
+  | "automationTestingExperience"
+  | "apiTestingExperience"
+  | "seleniumExperience"
+  | "playwrightExperience"
+  | "cypressExperience"
+  | "sqlExperience"
+  | "skillSummary"
   // ── Education ───────────────────────────────────────────────────────────
+  | "highestQualification"
   | "educationDegree"
+  | "educationLevel"
+  | "fieldOfStudy"
+  | "specialization"
   | "educationSchool"
-  | "educationGradYear"  // canonical: graduation year
-  // ── Preferences / Administrative ────────────────────────────────────────
+  | "collegeName"
+  | "universityName"
+  | "educationStartYear"
+  | "educationGradYear"  // canonical: graduation year / year of passing / end year
+  | "cgpa"
+  | "percentage"
+  | "academicProjects"
+  | "certifications"
+  // ── Compensation ────────────────────────────────────────────────────────
+  | "currentSalary"
+  | "currentCtc"
+  | "currentMonthlySalary"
+  | "expectedSalary"
+  | "expectedMonthlySalary"
+  | "salaryCurrency"
+  | "salaryNegotiable"
+  // ── Preferences & Work Authorization ────────────────────────────────────
   | "workAuth"
+  | "authorizedToWork"
+  | "visaStatus"
+  | "requiresSponsorship"
+  | "validPassport"
+  | "backgroundVerification"
   | "noticePeriod"
-  | "expectedSalary";
+  | "noticePeriodDays"
+  | "servingNoticePeriod"
+  | "availableToJoin"
+  | "immediateJoiner"
+  | "expectedJoiningDate"
+  | "lastWorkingDate"
+  | "preferredJobRole"
+  | "preferredLocation"
+  | "willingToRelocate"
+  | "openToRemote"
+  | "preferredWorkMode"
+  | "preferredShift"
+  | "willingToWorkNightShifts"
+  | "willingToTravel"
+  | "interviewAvailability"
+  // ── HR & Screening Questions ────────────────────────────────────────────
+  | "tellMeAboutYourself"
+  | "professionalSummary"
+  | "careerObjective"
+  | "whyShouldWeHireYou"
+  | "whyInterestedInRole"
+  | "whyJoinCompany"
+  | "whyLookingForChange"
+  | "strengths"
+  | "weaknesses"
+  | "careerGoals"
+  | "greatestAchievement"
+  | "relevantProjectExperience"
+  | "problemSolvingExperience"
+  | "additionalInformation"
+  | "coverLetter"
+  | "recruiterMessage";
 
 /**
  * Full metadata extracted from a form element used to drive classification.
@@ -163,6 +256,15 @@ export interface AutofillSummary {
   skippedFields: number;
   failedFields: number;
   manualAttentionFields?: number;
+  unmatchedFields?: number;
+  unavailableFields?: number;
+}
+
+export interface UnmatchedFieldDetail {
+  label: string;
+  name: string;
+  id: string;
+  inputType: string;
 }
 
 export interface AutofillExecutionResult {
@@ -172,6 +274,10 @@ export interface AutofillExecutionResult {
   filledFields: AutofillFieldResult[];
   fields?: FieldReviewItem[];
   summary: AutofillSummary;
+  unmatchedCount?: number;
+  unavailableCount?: number;
+  unmatchedFields?: UnmatchedFieldDetail[];
+  debugLogs?: string[];
   canUndo?: boolean;
   duplicatePrevented?: boolean;
   message: string;
@@ -273,6 +379,7 @@ export interface ExtensionSettings {
   showFloatingButton: boolean;
   autoDetect: boolean;
   confirmBeforeFill: boolean;
+  allowPersonalDemographics?: boolean;
   updatedAt?: string;
 }
 
@@ -302,6 +409,8 @@ export type SettingsSyncPushMessage = Message<"SETTINGS_SYNC_PUSH", ExtensionSet
 export type SettingsSyncResMessage = Message<"SETTINGS_SYNC_RES", SettingsSyncResPayload>;
 export type GetSettingsMessage = Message<"GET_SETTINGS">;
 export type GetSettingsResMessage = Message<"GET_SETTINGS_RES", ExtensionSettings>;
+export type SaveProfileMessage = Message<"SAVE_PROFILE", CandidateProfile>;
+export type SaveProfileResMessage = Message<"SAVE_PROFILE_RES", ProfileSyncResPayload>;
 export type PingMessage = Message<"PING">;
 export type PongMessage = Message<"PONG", { version: string }>;
 
@@ -331,5 +440,7 @@ export type AnyMessage =
   | SettingsSyncResMessage
   | GetSettingsMessage
   | GetSettingsResMessage
+  | SaveProfileMessage
+  | SaveProfileResMessage
   | PingMessage
   | PongMessage;

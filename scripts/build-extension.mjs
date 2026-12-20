@@ -23,13 +23,34 @@ const extIcons = join(root, "extension", "icons");
 // Ensure dist directory exists
 mkdirSync(extDist, { recursive: true });
 
-const extraOrigin = (
+const rawExtraOrigin = (
   process.env.APPLYMATE_PROD_ORIGIN ??
   process.env.NEXT_PUBLIC_DASHBOARD_ORIGIN ??
   ""
-)
-  .trim()
-  .replace(/\/+$/, "");
+).trim();
+
+let extraOrigin = "";
+if (rawExtraOrigin) {
+  let parsed;
+  try {
+    parsed = new URL(rawExtraOrigin);
+  } catch {
+    throw new Error(
+      `Invalid APPLYMATE_PROD_ORIGIN / NEXT_PUBLIC_DASHBOARD_ORIGIN: "${rawExtraOrigin}"`
+    );
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(
+      `Dashboard origin must use http: or https: protocol, got "${parsed.protocol}"`
+    );
+  }
+  if (parsed.pathname !== "/" || parsed.search || parsed.hash) {
+    throw new Error(
+      `Dashboard origin must not include a path, query, or hash: "${rawExtraOrigin}"`
+    );
+  }
+  extraOrigin = parsed.origin;
+}
 
 const dashboardUrl = extraOrigin || "http://localhost:3000";
 
@@ -69,9 +90,14 @@ await Promise.all([
     entryPoints: [join(extSrc, "dashboardBridge.ts")],
     outfile: join(extDist, "dashboardBridge.js"),
   }),
+  esbuild.build({
+    ...sharedOpts,
+    entryPoints: [join(extSrc, "options.ts")],
+    outfile: join(extDist, "options.js"),
+  }),
 ]);
 
-// Copy the popup HTML into dist so it's co-located with popup.js (and point fallback links to dashboardUrl)
+// Copy the popup & options HTML into dist so they are co-located with their JS bundles
 const rawPopupHtml = readFileSync(
   join(root, "extension", "popup", "popup.html"),
   "utf8"
@@ -83,6 +109,12 @@ writeFileSync(
     : rawPopupHtml,
   "utf8"
 );
+
+const rawOptionsHtml = readFileSync(
+  join(root, "extension", "options", "options.html"),
+  "utf8"
+);
+writeFileSync(join(extDist, "options.html"), rawOptionsHtml, "utf8");
 
 // Copy icons into dist as well
 if (existsSync(extIcons)) {
@@ -109,6 +141,14 @@ const distManifest = {
     ...rootManifest.action,
     default_popup: "popup.html",
   },
+  ...(rootManifest.options_ui
+    ? {
+        options_ui: {
+          ...rootManifest.options_ui,
+          page: String(rootManifest.options_ui.page ?? "options.html").replace(/^dist\//, ""),
+        },
+      }
+    : {}),
   background: {
     ...rootManifest.background,
     service_worker: "background.js",
@@ -130,4 +170,4 @@ writeFileSync(
 );
 
 console.log("\n✅  Extension built → extension/dist/");
-console.log("   manifest.json  background.js  content.js  dashboardBridge.js  popup.js  popup.html  icons/");
+console.log("   manifest.json  background.js  content.js  dashboardBridge.js  popup.js  popup.html  options.js  options.html  icons/");

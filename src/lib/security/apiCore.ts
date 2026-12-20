@@ -15,6 +15,11 @@ export interface RateLimitDecision {
 
 export class InMemoryRateLimiter {
   private buckets = new Map<string, number[]>();
+  private readonly maxKeys: number;
+
+  constructor(maxKeys = 1_000) {
+    this.maxKeys = maxKeys;
+  }
 
   check(key: string, limit: number, windowMs: number, now = Date.now()): RateLimitDecision {
     const cutoff = now - windowMs;
@@ -28,6 +33,8 @@ export class InMemoryRateLimiter {
     }
 
     prev.push(now);
+    // Refresh insertion order for simple LRU eviction when active keys exceed maxKeys.
+    this.buckets.delete(key);
     this.buckets.set(key, prev);
 
     if (this.buckets.size > 500) {
@@ -38,7 +45,17 @@ export class InMemoryRateLimiter {
       }
     }
 
+    while (this.buckets.size > this.maxKeys) {
+      const oldestKey = this.buckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.buckets.delete(oldestKey);
+    }
+
     return { allowed: true, retryAfterSeconds: 0, remaining: Math.max(0, limit - prev.length) };
+  }
+
+  size(): number {
+    return this.buckets.size;
   }
 
   clear(): void {
@@ -86,17 +103,46 @@ export async function parseJsonWithSizeLimit(
 
   let rawText: string;
   try {
-    rawText = await req.text();
+    if (req.body && typeof req.body.getReader === "function") {
+      const reader = req.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          await reader.cancel().catch(() => {});
+          return {
+            ok: false,
+            status: 413,
+            error: `Request body exceeds the ${Math.round(maxBytes / 1024)} KB limit.`,
+          };
+        }
+        chunks.push(value);
+      }
+
+      const merged = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      rawText = new TextDecoder().decode(merged);
+    } else {
+      rawText = await req.text();
+      if (new TextEncoder().encode(rawText).byteLength > maxBytes) {
+        return {
+          ok: false,
+          status: 413,
+          error: `Request body exceeds the ${Math.round(maxBytes / 1024)} KB limit.`,
+        };
+      }
+    }
   } catch {
     return { ok: false, status: 400, error: "Could not read request body." };
-  }
-
-  if (new TextEncoder().encode(rawText).byteLength > maxBytes) {
-    return {
-      ok: false,
-      status: 413,
-      error: `Request body exceeds the ${Math.round(maxBytes / 1024)} KB limit.`,
-    };
   }
 
   try {

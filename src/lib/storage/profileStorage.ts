@@ -12,7 +12,10 @@
 import { useSyncExternalStore } from "react";
 import type { CandidateProfile } from "@/types/profile";
 import { EMPTY_PROFILE } from "../profile/defaultProfile.ts";
-import { computeProfileCompletion } from "../profile/completion.ts";
+import {
+  computeProfileCompletion,
+  getMissingRecommendedFields,
+} from "../profile/completion.ts";
 import {
   ProfileStorageService,
   defaultStorageService,
@@ -232,3 +235,4 @@ export function useProfile(): [CandidateProfile, (next: CandidateProfile) => voi
 
 /** Compute profile completion percentage (0-100). */
 export const computeCompletion = computeProfileCompletion;
+export { getMissingRecommendedFields };

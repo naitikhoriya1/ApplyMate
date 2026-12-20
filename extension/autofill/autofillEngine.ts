@@ -29,6 +29,7 @@ import type {
   FillSingleFieldResult,
 } from "../src/types.ts";
 import { detectJobPlatform } from "../src/detector.ts";
+ import { queryFormControlsIncludingShadowDom } from "./fieldClassifier.ts";
 import { classifyFieldForPlatform, getSiteAdapter } from "./siteAdapters.ts";
 
 export const PROFILE_STORAGE_KEY = "applymate_profile";
@@ -46,8 +47,26 @@ export interface AutofillOptions {
   platform?: JobPlatform;
   /** Allow filling default noticePeriod/desiredSalary placeholders (default: false) */
   allowDefaultPreferences?: boolean;
+  /** Allow filling personal demographic fields (DOB, gender, nationality, maritalStatus, passport) */
+  allowPersonalDemographics?: boolean;
+  /** Allow classifying and filling radio buttons and checkboxes (default: true in executeAutofill) */
+  allowRadioCheckbox?: boolean;
   /** Bypass duplicate-autofill guard (e.g. after explicit rerun) */
   force?: boolean;
+}
+
+export interface UnmatchedFieldDetail {
+  label: string;
+  name: string;
+  id: string;
+  inputType: string;
+}
+
+export interface AutofillExecutionResultExtended extends AutofillExecutionResult {
+  unmatchedCount?: number;
+  unavailableCount?: number;
+  unmatchedFields?: UnmatchedFieldDetail[];
+  debugLogs?: string[];
 }
 
 // ─── Module-level state for Undo, Manual Fill, & Duplicate Prevention ────────
@@ -55,7 +74,9 @@ export interface AutofillOptions {
 interface UndoEntry {
   element: HTMLElement;
   tag: string;
+  inputType: string;
   prevValue: string;
+  prevChecked: boolean;
   prevSelectedIndex: number;
 }
 
@@ -321,6 +342,7 @@ export function isFieldEmpty(
   el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 ): boolean {
   const tag = (el.tagName || "").toUpperCase();
+  const inputType = ((el as HTMLInputElement).type || "").toLowerCase();
   if (tag === "SELECT") {
     const selectEl = el as HTMLSelectElement;
     const idx = selectEl.selectedIndex ?? -1;
@@ -328,8 +350,88 @@ export function isFieldEmpty(
     const currentOpt = selectEl.options?.[idx];
     return isPlaceholderOption(currentOpt);
   }
+  if (inputType === "checkbox" || inputType === "radio") {
+    return !(el as HTMLInputElement).checked;
+  }
   const val = (el as HTMLInputElement | HTMLTextAreaElement).value ?? "";
   return val.trim().length === 0;
+}
+
+function normalizeBooleanAnswer(value: string): boolean | null {
+  const v = value.toLowerCase().trim();
+  if (/^(true|yes|y|1|checked|agree|authorized|immediate|immediately)$/.test(v)) {
+    return true;
+  }
+  if (/^(false|no|n|0|unchecked|disagree)$/.test(v)) {
+    return false;
+  }
+  return null;
+}
+
+function formatValueForControl(
+  el: HTMLInputElement | HTMLTextAreaElement,
+  rawValue: string
+): string {
+  const inputType = ((el as HTMLInputElement).type || "text").toLowerCase();
+  if (inputType === "number") {
+    const match = rawValue.replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+    return match ? match[0] : rawValue;
+  }
+  if (inputType === "date") {
+    const trimmed = rawValue.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
+    const parsed = Date.parse(trimmed);
+    if (!Number.isNaN(parsed)) {
+      return new Date(parsed).toISOString().slice(0, 10);
+    }
+  }
+  return rawValue;
+}
+
+function readRadioOptionLabel(radio: HTMLInputElement): string {
+  const parts: string[] = [];
+  const aria = radio.getAttribute?.("aria-label");
+  if (aria) parts.push(aria);
+  const id = radio.id || radio.getAttribute?.("id") || "";
+  if (id && typeof document !== "undefined" && typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    try {
+      const assoc = document.querySelector?.<HTMLLabelElement>(`label[for="${CSS.escape(id)}"]`);
+      if (assoc?.textContent) parts.push(assoc.textContent);
+    } catch {}
+  }
+  const wrapping = typeof radio.closest === "function" ? radio.closest("label") : null;
+  if (wrapping?.textContent) parts.push(wrapping.textContent);
+  if (radio.value) parts.push(radio.value);
+  return parts.join(" ").toLowerCase().trim();
+}
+
+function doesRadioMatchValue(radio: HTMLInputElement, targetValue: string): boolean {
+  const target = targetValue.toLowerCase().trim();
+  const val = (radio.value ?? "").toLowerCase().trim();
+  const labelText = readRadioOptionLabel(radio);
+
+  if (val && val === target) return true;
+  if (labelText && (labelText === target || labelText.includes(target))) return true;
+
+  const boolTarget = normalizeBooleanAnswer(target);
+  if (boolTarget !== null) {
+    if (boolTarget && /\b(yes|true|y|1)\b/i.test(`${val} ${labelText}`)) return true;
+    if (!boolTarget && /\b(no|false|n|0)\b/i.test(`${val} ${labelText}`)) return true;
+  }
+  return false;
+}
+
+function computeTotalMonthsFromExperience(profile: CandidateProfile): number {
+  return profile.experience.reduce((acc, job) => {
+    if (!job.startDate) return acc;
+    const start = new Date(job.startDate);
+    const end = job.endDate ? new Date(job.endDate) : new Date();
+    const diff =
+      (end.getFullYear() - start.getFullYear()) * 12 +
+      (end.getMonth() - start.getMonth());
+    return acc + Math.max(0, diff);
+  }, 0);
 }
 
 /**
@@ -340,70 +442,140 @@ export function resolveValueForField(
   profile: CandidateProfile,
   options: AutofillOptions = {}
 ): string | null {
-  const { personal, social, experience, education, preferences, skills } = profile;
+  const {
+    personal,
+    social,
+    experience,
+    education,
+    preferences,
+    skills,
+    address,
+    professional,
+    compensation,
+    educationSummary,
+    technicalSkills,
+    workAuthorizationDetails,
+    hrQuestions,
+  } = profile;
+
+  const locParts = (personal.location || preferences.currentLocation || "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const nonEmpty = (val?: string | null): string | null =>
+    val && val.trim() ? val.trim() : null;
+
+  const allSkillsList = Array.from(
+    new Set([
+      ...(skills ?? []),
+      ...(technicalSkills?.technicalSkills ?? []),
+      ...(technicalSkills?.primarySkills ?? []),
+      ...(technicalSkills?.secondarySkills ?? []),
+    ])
+  );
 
   switch (type) {
+    // ── Personal ──────────────────────────────────────────────────────────
     case "fullName":
-      return `${personal.firstName} ${personal.lastName}`.trim() || null;
+      return (
+        nonEmpty(personal.fullName) ??
+        (nonEmpty(
+          [personal.firstName, personal.middleName, personal.lastName]
+            .filter((s) => Boolean(s && s.trim()))
+            .join(" ")
+        ) ||
+          null)
+      );
     case "firstName":
-      return personal.firstName || null;
+      return nonEmpty(personal.firstName);
+    case "middleName":
+      return nonEmpty(personal.middleName);
     case "lastName":
-      return personal.lastName || null;
+      return nonEmpty(personal.lastName);
     case "email":
-      return personal.email || null;
+      return nonEmpty(personal.email);
     case "phone":
-      return personal.phone || null;
+      return nonEmpty(personal.phone);
+    case "countryCode":
+      return nonEmpty(personal.countryCode);
+    case "dateOfBirth":
+      return nonEmpty(personal.dateOfBirth);
+    case "gender":
+      return nonEmpty(personal.gender);
+    case "nationality":
+      return nonEmpty(personal.nationality);
+    case "maritalStatus":
+      return nonEmpty(personal.maritalStatus);
+
+    // ── Location & Address ────────────────────────────────────────────────
     case "location":
-      return personal.location || null;
-    case "city": {
-      const locParts = personal.location
-        ? personal.location
-            .split(",")
-            .map((p) => p.trim())
-            .filter(Boolean)
-        : [];
-      return locParts[0] || null;
-    }
-    case "state": {
-      const locParts = personal.location
-        ? personal.location
-            .split(",")
-            .map((p) => p.trim())
-            .filter(Boolean)
-        : [];
-      return locParts.length >= 3 ? locParts[locParts.length - 2] : null;
-    }
-    case "country": {
-      const locParts = personal.location
-        ? personal.location
-            .split(",")
-            .map((p) => p.trim())
-            .filter(Boolean)
-        : [];
-      return locParts.length >= 2 ? locParts[locParts.length - 1] : null;
-    }
+      return (
+        nonEmpty(preferences.currentLocation) ??
+        nonEmpty(personal.location) ??
+        nonEmpty(address?.currentAddress)
+      );
+    case "city":
+      return nonEmpty(address?.city) ?? (locParts[0] || null);
+    case "state":
+      return (
+        nonEmpty(address?.state) ??
+        (locParts.length >= 3 ? locParts[locParts.length - 2] : null)
+      );
+    case "country":
+      return (
+        nonEmpty(address?.country) ??
+        (locParts.length >= 2 ? locParts[locParts.length - 1] : null)
+      );
     case "postalCode":
-      return null;
+      return nonEmpty(address?.pinCode);
+    case "currentAddress":
+      return nonEmpty(address?.currentAddress);
+    case "permanentAddress":
+      return address?.sameAsPermanent
+        ? nonEmpty(address.currentAddress)
+        : nonEmpty(address?.permanentAddress);
+    case "houseNumber":
+      return nonEmpty(address?.houseNumber);
+    case "streetName":
+      return nonEmpty(address?.streetName);
+    case "sameAsPermanent":
+      return address?.sameAsPermanent !== undefined ? String(address.sameAsPermanent) : null;
+
+    // ── Professional ──────────────────────────────────────────────────────
     case "currentCompany": {
       const currentJob = experience.find((e) => e.current) ?? experience[0];
-      return currentJob?.company || null;
+      return nonEmpty(professional?.currentCompany) ?? nonEmpty(currentJob?.company);
     }
     case "previousCompany": {
       const prevJob = experience.find((e) => !e.current) ?? experience[1];
-      return prevJob?.company || null;
+      return nonEmpty(professional?.previousCompany) ?? nonEmpty(prevJob?.company);
     }
     case "currentTitle":
-      return personal.professionalTitle || null;
+      return nonEmpty(professional?.currentJobTitle) ?? nonEmpty(personal.professionalTitle);
+    case "currentDesignation":
+      return (
+        nonEmpty(professional?.currentDesignation) ??
+        nonEmpty(professional?.currentJobTitle) ??
+        nonEmpty(personal.professionalTitle)
+      );
+    case "currentEmploymentStatus":
+      return nonEmpty(professional?.currentEmploymentStatus);
+    case "previousJobTitle": {
+      const prevJob = experience.find((e) => !e.current) ?? experience[1];
+      return nonEmpty(professional?.previousJobTitle) ?? nonEmpty(prevJob?.role);
+    }
+    case "previousEmploymentDescription": {
+      const prevJob = experience.find((e) => !e.current) ?? experience[1];
+      return (
+        nonEmpty(professional?.previousEmploymentDescription) ??
+        nonEmpty(prevJob?.description)
+      );
+    }
     case "experience": {
-      const totalMonths = experience.reduce((acc, job) => {
-        if (!job.startDate) return acc;
-        const start = new Date(job.startDate);
-        const end = job.endDate ? new Date(job.endDate) : new Date();
-        const diff =
-          (end.getFullYear() - start.getFullYear()) * 12 +
-          (end.getMonth() - start.getMonth());
-        return acc + Math.max(0, diff);
-      }, 0);
+      if (nonEmpty(professional?.totalExperience)) return professional!.totalExperience;
+      if (nonEmpty(professional?.experienceYears)) return professional!.experienceYears;
+      const totalMonths = computeTotalMonthsFromExperience(profile);
       const totalYears = Math.round(totalMonths / 12);
       if (totalYears === 0) return "Fresher";
       if (totalYears === 1) return "1";
@@ -412,35 +584,155 @@ export function resolveValueForField(
       if (totalYears <= 5) return "5";
       return String(totalYears);
     }
-    case "resumeLink":
-      return social.linkedin || social.portfolio || null;
-    case "linkedin":
-      return social.linkedin || null;
-    case "github":
-      return social.github || null;
-    case "portfolio":
-      return social.portfolio || social.github || null;
-    case "bio":
-      return personal.bio || null;
-    case "skills":
-      return skills.length > 0 ? skills.join(", ") : null;
-    case "educationDegree":
-      return education[0]?.degree || null;
-    case "educationSchool":
-      return education[0]?.institution || null;
-    case "educationGradYear":
-      return education[0]?.endDate ? education[0].endDate.slice(0, 4) : null;
-    case "workAuth":
-      return preferences.workAuthorization || null;
-    case "noticePeriod": {
-      const val = (preferences.noticePeriod ?? "").trim();
-      if (!val) return null;
-      if (!options.allowDefaultPreferences && val === DEFAULT_UNCONFIGURED_NOTICE) {
-        return null;
-      }
-      return val;
+    case "relevantExperience":
+      return nonEmpty(professional?.relevantExperience) ?? nonEmpty(professional?.totalExperience);
+    case "experienceYears": {
+      if (nonEmpty(professional?.experienceYears)) return professional!.experienceYears;
+      const totalMonths = computeTotalMonthsFromExperience(profile);
+      return experience.length > 0 ? String(Math.floor(totalMonths / 12)) : null;
     }
+    case "experienceMonths": {
+      if (nonEmpty(professional?.experienceMonths)) return professional!.experienceMonths;
+      const totalMonths = computeTotalMonthsFromExperience(profile);
+      return experience.length > 0 ? String(totalMonths % 12) : null;
+    }
+    case "internshipExperience":
+      return nonEmpty(professional?.internshipExperience);
+
+    // ── Social / Online Links ─────────────────────────────────────────────
+    case "resumeLink":
+      return (
+        nonEmpty(profile.documents?.resume) ??
+        (nonEmpty(social.linkedin) || nonEmpty(social.portfolio))
+      );
+    case "linkedin":
+      return nonEmpty(social.linkedin);
+    case "github":
+      return nonEmpty(social.github);
+    case "portfolio":
+      return nonEmpty(social.portfolio) ?? nonEmpty(social.github);
+    case "personalWebsite":
+      return nonEmpty(social.personalWebsite) ?? nonEmpty(social.portfolio);
+
+    // ── Bio & Skills ──────────────────────────────────────────────────────
+    case "bio":
+      return nonEmpty(personal.bio) ?? nonEmpty(hrQuestions?.professionalSummary);
+    case "skills":
+      return allSkillsList.length > 0 ? allSkillsList.join(", ") : null;
+    case "primarySkills":
+      return technicalSkills?.primarySkills?.length
+        ? technicalSkills.primarySkills.join(", ")
+        : allSkillsList.length > 0
+          ? allSkillsList.slice(0, 6).join(", ")
+          : null;
+    case "secondarySkills":
+      return technicalSkills?.secondarySkills?.length
+        ? technicalSkills.secondarySkills.join(", ")
+        : null;
+    case "programmingLanguages":
+      return technicalSkills?.programmingLanguages?.length
+        ? technicalSkills.programmingLanguages.join(", ")
+        : null;
+    case "frameworks":
+      return technicalSkills?.frameworks?.length
+        ? technicalSkills.frameworks.join(", ")
+        : null;
+    case "testingTools":
+      return technicalSkills?.testingTools?.length
+        ? technicalSkills.testingTools.join(", ")
+        : null;
+    case "automationTestingTools":
+      return technicalSkills?.automationTestingTools?.length
+        ? technicalSkills.automationTestingTools.join(", ")
+        : null;
+    case "apiTestingTools":
+      return technicalSkills?.apiTestingTools?.length
+        ? technicalSkills.apiTestingTools.join(", ")
+        : null;
+    case "databaseSkills":
+      return technicalSkills?.databaseSkills?.length
+        ? technicalSkills.databaseSkills.join(", ")
+        : null;
+    case "manualTestingExperience":
+      return nonEmpty(technicalSkills?.manualTestingExperience);
+    case "automationTestingExperience":
+      return nonEmpty(technicalSkills?.automationTestingExperience);
+    case "apiTestingExperience":
+      return nonEmpty(technicalSkills?.apiTestingExperience);
+    case "seleniumExperience":
+      return nonEmpty(technicalSkills?.seleniumExperience);
+    case "playwrightExperience":
+      return nonEmpty(technicalSkills?.playwrightExperience);
+    case "cypressExperience":
+      return nonEmpty(technicalSkills?.cypressExperience);
+    case "sqlExperience":
+      return nonEmpty(technicalSkills?.sqlExperience);
+    case "skillSummary":
+      return nonEmpty(technicalSkills?.skillSummary) ?? (allSkillsList.length ? allSkillsList.join(", ") : null);
+
+    // ── Education ─────────────────────────────────────────────────────────
+    case "highestQualification":
+      return nonEmpty(educationSummary?.highestQualification) ?? nonEmpty(educationSummary?.degree) ?? nonEmpty(education[0]?.degree);
+    case "educationDegree":
+      return nonEmpty(educationSummary?.degree) ?? nonEmpty(education[0]?.degree);
+    case "educationLevel":
+      return nonEmpty(educationSummary?.educationLevel) ?? nonEmpty(education[0]?.educationLevel);
+    case "fieldOfStudy":
+      return nonEmpty(educationSummary?.fieldOfStudy) ?? nonEmpty(education[0]?.fieldOfStudy);
+    case "specialization":
+      return nonEmpty(educationSummary?.specialization) ?? nonEmpty(education[0]?.specialization);
+    case "educationSchool":
+      return (
+        nonEmpty(educationSummary?.institutionName) ??
+        nonEmpty(educationSummary?.collegeName) ??
+        nonEmpty(education[0]?.institution)
+      );
+    case "collegeName":
+      return (
+        nonEmpty(educationSummary?.collegeName) ??
+        nonEmpty(education[0]?.collegeName) ??
+        nonEmpty(education[0]?.institution)
+      );
+    case "universityName":
+      return (
+        nonEmpty(educationSummary?.universityName) ??
+        nonEmpty(education[0]?.universityName) ??
+        nonEmpty(education[0]?.institution)
+      );
+    case "educationStartYear":
+      return (
+        nonEmpty(educationSummary?.educationStartYear) ??
+        (education[0]?.startDate ? education[0].startDate.slice(0, 4) : null)
+      );
+    case "educationGradYear":
+      return (
+        nonEmpty(educationSummary?.graduationYear) ??
+        nonEmpty(educationSummary?.yearOfPassing) ??
+        nonEmpty(educationSummary?.educationEndYear) ??
+        (education[0]?.endDate ? education[0].endDate.slice(0, 4) : null)
+      );
+    case "cgpa":
+      return nonEmpty(educationSummary?.cgpa) ?? nonEmpty(education[0]?.cgpa);
+    case "percentage":
+      return nonEmpty(educationSummary?.percentage) ?? nonEmpty(education[0]?.percentage);
+    case "academicProjects":
+      return nonEmpty(educationSummary?.academicProjects);
+    case "certifications":
+      return nonEmpty(educationSummary?.certifications);
+
+    // ── Compensation ──────────────────────────────────────────────────────
+    case "currentSalary":
+      return nonEmpty(compensation?.currentSalary) ?? nonEmpty(compensation?.currentAnnualCtc) ?? nonEmpty(compensation?.currentCtc);
+    case "currentCtc":
+      return nonEmpty(compensation?.currentCtc) ?? nonEmpty(compensation?.currentAnnualCtc) ?? nonEmpty(compensation?.currentSalary);
+    case "currentMonthlySalary":
+      return nonEmpty(compensation?.currentMonthlySalary);
     case "expectedSalary": {
+      const compVal =
+        nonEmpty(compensation?.expectedSalary) ??
+        nonEmpty(compensation?.expectedCtc) ??
+        nonEmpty(compensation?.expectedAnnualCtc);
+      if (compVal) return compVal;
       const val = (preferences.desiredSalary ?? "").trim();
       if (!val) return null;
       if (!options.allowDefaultPreferences && val === DEFAULT_UNCONFIGURED_SALARY) {
@@ -448,6 +740,135 @@ export function resolveValueForField(
       }
       return val;
     }
+    case "expectedMonthlySalary":
+      return nonEmpty(compensation?.expectedMonthlySalary);
+    case "salaryCurrency":
+      return nonEmpty(compensation?.salaryCurrency) ?? nonEmpty(preferences.currency);
+    case "salaryNegotiable":
+      return compensation?.salaryNegotiable !== undefined ? (compensation.salaryNegotiable ? "Yes" : "No") : null;
+
+    // ── Work Authorization & Availability ─────────────────────────────────
+    case "workAuth":
+      return (
+        nonEmpty(workAuthorizationDetails?.workAuthorizationStatus) ??
+        nonEmpty(preferences.workAuthorization)
+      );
+    case "authorizedToWork":
+      return workAuthorizationDetails?.authorizedToWork !== undefined
+        ? workAuthorizationDetails.authorizedToWork
+          ? "Yes"
+          : "No"
+        : null;
+    case "visaStatus":
+      return nonEmpty(workAuthorizationDetails?.visaStatus);
+    case "requiresSponsorship": {
+      const req = workAuthorizationDetails?.requireVisaSponsorship ?? preferences.requiresSponsorship;
+      return req ? "Yes" : "No";
+    }
+    case "validPassport":
+      return workAuthorizationDetails?.validPassport !== undefined
+        ? workAuthorizationDetails.validPassport
+          ? "Yes"
+          : "No"
+        : null;
+    case "backgroundVerification":
+      return workAuthorizationDetails?.willingToUndergoBackgroundVerification !== undefined
+        ? workAuthorizationDetails.willingToUndergoBackgroundVerification
+          ? "Yes"
+          : "No"
+        : null;
+    case "noticePeriod": {
+      const profNotice = nonEmpty(professional?.noticePeriod);
+      if (profNotice) return profNotice;
+      const val = (preferences.noticePeriod ?? "").trim();
+      if (!val) return null;
+      if (!options.allowDefaultPreferences && val === DEFAULT_UNCONFIGURED_NOTICE) {
+        return null;
+      }
+      return val;
+    }
+    case "noticePeriodDays":
+      return nonEmpty(professional?.noticePeriodDays);
+    case "servingNoticePeriod":
+      return professional?.servingNoticePeriod !== undefined
+        ? professional.servingNoticePeriod
+          ? "Yes"
+          : "No"
+        : null;
+    case "availableToJoin":
+      return nonEmpty(professional?.availableToJoin) ?? nonEmpty(professional?.noticePeriod);
+    case "immediateJoiner":
+      return professional?.immediateJoiner !== undefined
+        ? professional.immediateJoiner
+          ? "Yes"
+          : "No"
+        : null;
+    case "expectedJoiningDate":
+      return nonEmpty(professional?.expectedJoiningDate);
+    case "lastWorkingDate":
+      return nonEmpty(professional?.lastWorkingDate);
+
+    // ── Job Preferences ───────────────────────────────────────────────────
+    case "preferredJobRole":
+      return nonEmpty(preferences.preferredJobRole) ?? (preferences.jobTitles?.[0] || null);
+    case "preferredLocation":
+      return preferences.preferredLocations?.length ? preferences.preferredLocations.join(", ") : null;
+    case "willingToRelocate":
+      return preferences.willingToRelocate ? "Yes" : "No";
+    case "openToRemote":
+      return preferences.openToRemote ? "Yes" : "No";
+    case "preferredWorkMode":
+      return nonEmpty(preferences.preferredWorkMode);
+    case "preferredShift":
+      return nonEmpty(preferences.preferredShift);
+    case "willingToWorkNightShifts":
+      return preferences.willingToWorkNightShifts !== undefined
+        ? preferences.willingToWorkNightShifts
+          ? "Yes"
+          : "No"
+        : null;
+    case "willingToTravel":
+      return preferences.willingToTravel !== undefined
+        ? preferences.willingToTravel
+          ? "Yes"
+          : "No"
+        : null;
+    case "interviewAvailability":
+      return nonEmpty(preferences.interviewAvailability);
+
+    // ── HR Questions ──────────────────────────────────────────────────────
+    case "tellMeAboutYourself":
+      return nonEmpty(hrQuestions?.tellMeAboutYourself) ?? nonEmpty(personal.bio);
+    case "professionalSummary":
+      return nonEmpty(hrQuestions?.professionalSummary) ?? nonEmpty(personal.bio);
+    case "careerObjective":
+      return nonEmpty(hrQuestions?.careerObjective);
+    case "whyShouldWeHireYou":
+      return nonEmpty(hrQuestions?.whyShouldWeHireYou);
+    case "whyInterestedInRole":
+      return nonEmpty(hrQuestions?.whyInterestedInRole);
+    case "whyJoinCompany":
+      return nonEmpty(hrQuestions?.whyJoinCompany);
+    case "whyLookingForChange":
+      return nonEmpty(hrQuestions?.whyLookingForChange);
+    case "strengths":
+      return nonEmpty(hrQuestions?.strengths);
+    case "weaknesses":
+      return nonEmpty(hrQuestions?.weaknesses);
+    case "careerGoals":
+      return nonEmpty(hrQuestions?.careerGoals);
+    case "greatestAchievement":
+      return nonEmpty(hrQuestions?.greatestAchievement);
+    case "relevantProjectExperience":
+      return nonEmpty(hrQuestions?.relevantProjectExperience) ?? nonEmpty(educationSummary?.academicProjects);
+    case "problemSolvingExperience":
+      return nonEmpty(hrQuestions?.problemSolvingExperience);
+    case "additionalInformation":
+      return nonEmpty(hrQuestions?.additionalInformation);
+    case "coverLetter":
+      return nonEmpty(hrQuestions?.coverLetter);
+    case "recruiterMessage":
+      return nonEmpty(hrQuestions?.recruiterMessage);
     default:
       return null;
   }
@@ -459,7 +880,7 @@ export function resolveValueForField(
  * Executes one-click autofill across all detected form controls in `root`.
  * Prevents duplicate runs on the same form unless undone or forced.
  */
-function isHiddenOrHoneypot(el: HTMLElement): boolean {
+export function isHiddenOrHoneypot(el: HTMLElement): boolean {
   if (el.getAttribute?.("aria-hidden") === "true") return true;
   if (typeof el.hasAttribute === "function" && el.hasAttribute("hidden")) return true;
 
@@ -508,6 +929,9 @@ export function executeAutofill(
         failedFields: 0,
         manualAttentionFields: 0,
       },
+      unmatchedCount: 0,
+      unavailableCount: 0,
+      unmatchedFields: [],
       canUndo: canUndoAutofill(),
       message: "No document available to scan.",
     };
@@ -546,15 +970,37 @@ export function executeAutofill(
   isAutofillRunning = true;
 
   try {
-    const elements = Array.from(
-      rootNode.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-        "input, textarea, select"
-      )
-    );
+    const hasCustomQueryOnly =
+      typeof (rootNode as { querySelectorAll?: unknown }).querySelectorAll === "function" &&
+      typeof (rootNode as { nodeType?: unknown }).nodeType !== "number";
+    const elements = hasCustomQueryOnly
+      ? Array.from(
+          rootNode.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+            "input, textarea, select"
+          )
+        )
+      : queryFormControlsIncludingShadowDom(rootNode);
+
+    const classifyOpts = {
+      allowRadioCheckbox: options.allowRadioCheckbox ?? true,
+      allowPersonalDemographics: options.allowPersonalDemographics ?? false,
+    };
 
     const filledFields: AutofillFieldResult[] = [];
     const reviewItems: FieldReviewItem[] = [];
     const newUndoEntries: UndoEntry[] = [];
+    const unmatchedFields: UnmatchedFieldDetail[] = [];
+    const debugLogs: string[] = [];
+    const handledRadioGroups = new Set<string>();
+    const preCheckedRadioGroups = new Set<string>();
+
+    for (const el of elements) {
+      const iType = ((el as HTMLInputElement).type || "").toLowerCase();
+      const rName = (el as HTMLInputElement).name || "";
+      if (iType === "radio" && rName && (el as HTMLInputElement).checked) {
+        preCheckedRadioGroups.add(rName);
+      }
+    }
 
     scannedFieldRegistry.clear();
 
@@ -562,6 +1008,7 @@ export function executeAutofill(
     let skippedCount = 0;
     let failedCount = 0;
     let manualAttentionCount = 0;
+    let unavailableCount = 0;
 
     for (const el of elements) {
       if (typeof el.closest === "function" && el.closest("#applymate-extension-root")) {
@@ -574,13 +1021,40 @@ export function executeAutofill(
         continue;
       }
 
-      const classification = classifyFieldForPlatform(el, activePlatform);
-      if (!classification) continue;
+      const tag = (el.tagName || "").toUpperCase();
+      const inputType = ((el as HTMLInputElement).type || "text").toLowerCase();
+      if (tag === "BUTTON" || ["hidden", "submit", "reset", "button", "file", "image"].includes(inputType)) {
+        continue;
+      }
+
+      const classification = classifyFieldForPlatform(el, activePlatform, classifyOpts);
+      if (!classification) {
+        if (inputType !== "password") {
+          const labelCue =
+            el.getAttribute?.("aria-label") ||
+            (el as HTMLInputElement).placeholder ||
+            (el as HTMLInputElement).name ||
+            el.id ||
+            "Unlabeled field";
+          unmatchedFields.push({
+            label: labelCue,
+            name: (el as HTMLInputElement).name || "",
+            id: el.id || "",
+            inputType: tag === "SELECT" ? "select" : tag === "TEXTAREA" ? "textarea" : inputType,
+          });
+          debugLogs.push(`Unmatched ${tag.toLowerCase()}[type=${inputType}] "${labelCue}"`);
+        }
+        continue;
+      }
+
+      const radioName = inputType === "radio" ? (el as HTMLInputElement).name || "" : "";
+      if (radioName && handledRadioGroups.has(radioName)) {
+        continue;
+      }
 
       const fieldId = `am-field-${detectedCount}`;
       detectedCount++;
 
-      const tag = (el.tagName || "").toUpperCase();
       const suggested =
         resolveValueForField(classification.type, profile, {
           ...options,
@@ -612,14 +1086,17 @@ export function executeAutofill(
         continue;
       }
 
-      // Guard 2: Preserve existing user-entered values
-      if (!isFieldEmpty(el)) {
+      // Guard 2: Preserve existing user-entered values (or pre-checked radio groups)
+      if (!isFieldEmpty(el) || (radioName && preCheckedRadioGroups.has(radioName))) {
+        if (radioName) handledRadioGroups.add(radioName);
         skippedCount++;
         highlightField(el, "skipped");
         const currentVal =
           tag === "SELECT"
             ? (el as HTMLSelectElement).options?.[(el as HTMLSelectElement).selectedIndex]?.text ?? ""
-            : (el as HTMLInputElement | HTMLTextAreaElement).value ?? "";
+            : inputType === "checkbox" || inputType === "radio"
+              ? "Selected"
+              : (el as HTMLInputElement | HTMLTextAreaElement).value ?? "";
         const item: FieldReviewItem = {
           fieldId,
           fieldType: classification.type,
@@ -639,10 +1116,12 @@ export function executeAutofill(
       // Guard 3: Resolve profile value (respects explicit salary/notice rules)
       const value = resolveValueForField(classification.type, profile, options);
       if (!value) {
+        if (radioName) handledRadioGroups.add(radioName);
         const isPref =
           classification.type === "expectedSalary" ||
           classification.type === "noticePeriod";
         if (isPref) manualAttentionCount++;
+        unavailableCount++;
         skippedCount++;
         highlightField(el, "skipped");
         const item: FieldReviewItem = {
@@ -664,19 +1143,141 @@ export function executeAutofill(
 
       const prevValue =
         tag === "SELECT" ? "" : (el as HTMLInputElement | HTMLTextAreaElement).value ?? "";
+      const prevChecked = Boolean((el as HTMLInputElement).checked);
       const prevSelectedIndex =
         tag === "SELECT" ? (el as HTMLSelectElement).selectedIndex ?? 0 : -1;
 
       try {
-        if (tag === "INPUT" || tag === "TEXTAREA") {
-          setNativeValue(el as HTMLInputElement | HTMLTextAreaElement, value);
+        if (inputType === "radio") {
+          const radioEl = el as HTMLInputElement;
+          const groupRadios = radioName
+            ? (elements.filter(
+                (cand) =>
+                  ((cand as HTMLInputElement).type || "").toLowerCase() === "radio" &&
+                  (cand as HTMLInputElement).name === radioName
+              ) as HTMLInputElement[])
+            : [radioEl];
+          const matchingRadio = groupRadios.find((r) => doesRadioMatchValue(r, value));
+          if (radioName) handledRadioGroups.add(radioName);
+          if (matchingRadio) {
+            matchingRadio.checked = true;
+            dispatchInputEvents(matchingRadio);
+            highlightField(matchingRadio, "success");
+            newUndoEntries.push({
+              element: matchingRadio,
+              tag,
+              inputType,
+              prevValue: "",
+              prevChecked: false,
+              prevSelectedIndex: -1,
+            });
+            filledFields.push({
+              fieldType: classification.type,
+              fieldName: classification.label,
+              valueFilled: value,
+              success: true,
+            });
+            const item: FieldReviewItem = {
+              fieldId,
+              fieldType: classification.type,
+              fieldName: classification.label,
+              status: "filled",
+              confidence: classification.confidence,
+              ambiguous: false,
+              valueFilled: value,
+              reason: "Selected matching radio option",
+            };
+            reviewItems.push(item);
+            scannedFieldRegistry.set(fieldId, { element: matchingRadio, classification, reviewItem: item });
+          } else {
+            failedCount++;
+            highlightField(el, "error");
+            debugLogs.push(`Radio mismatch for ${classification.label}: "${value}"`);
+            const item: FieldReviewItem = {
+              fieldId,
+              fieldType: classification.type,
+              fieldName: classification.label,
+              status: "failed",
+              confidence: classification.confidence,
+              ambiguous: false,
+              suggestedValue: value,
+              reason: `No matching radio option for "${value}"`,
+            };
+            reviewItems.push(item);
+            scannedFieldRegistry.set(fieldId, { element: el, classification, reviewItem: item });
+          }
+        } else if (inputType === "checkbox") {
+          const boolVal = normalizeBooleanAnswer(value);
+          if (boolVal === null) {
+            skippedCount++;
+            unavailableCount++;
+            highlightField(el, "skipped");
+            const item: FieldReviewItem = {
+              fieldId,
+              fieldType: classification.type,
+              fieldName: classification.label,
+              status: "manual_attention",
+              confidence: classification.confidence,
+              ambiguous: false,
+              suggestedValue: value,
+              reason: "Checkbox value requires manual confirmation",
+            };
+            reviewItems.push(item);
+            scannedFieldRegistry.set(fieldId, { element: el, classification, reviewItem: item });
+          } else {
+            const cb = el as HTMLInputElement;
+            if (cb.checked !== boolVal) {
+              cb.checked = boolVal;
+              dispatchInputEvents(cb);
+            }
+            highlightField(cb, "success");
+            newUndoEntries.push({
+              element: cb,
+              tag,
+              inputType,
+              prevValue: "",
+              prevChecked,
+              prevSelectedIndex: -1,
+            });
+            filledFields.push({
+              fieldType: classification.type,
+              fieldName: classification.label,
+              valueFilled: boolVal ? "Checked" : "Unchecked",
+              success: true,
+            });
+            const item: FieldReviewItem = {
+              fieldId,
+              fieldType: classification.type,
+              fieldName: classification.label,
+              status: "filled",
+              confidence: classification.confidence,
+              ambiguous: false,
+              valueFilled: boolVal ? "Yes" : "No",
+              reason: "Updated checkbox from profile",
+            };
+            reviewItems.push(item);
+            scannedFieldRegistry.set(fieldId, { element: cb, classification, reviewItem: item });
+          }
+        } else if (tag === "INPUT" || tag === "TEXTAREA") {
+          const formatted = formatValueForControl(
+            el as HTMLInputElement | HTMLTextAreaElement,
+            value
+          );
+          setNativeValue(el as HTMLInputElement | HTMLTextAreaElement, formatted);
           dispatchInputEvents(el);
           highlightField(el, "success");
-          newUndoEntries.push({ element: el, tag, prevValue, prevSelectedIndex });
+          newUndoEntries.push({
+            element: el,
+            tag,
+            inputType,
+            prevValue,
+            prevChecked,
+            prevSelectedIndex,
+          });
           filledFields.push({
             fieldType: classification.type,
             fieldName: classification.label,
-            valueFilled: value,
+            valueFilled: formatted,
             success: true,
           });
           const item: FieldReviewItem = {
@@ -686,7 +1287,7 @@ export function executeAutofill(
             status: "filled",
             confidence: classification.confidence,
             ambiguous: false,
-            valueFilled: value,
+            valueFilled: formatted,
             reason: "Autofilled from profile",
           };
           reviewItems.push(item);
@@ -696,7 +1297,14 @@ export function executeAutofill(
           if (selected) {
             dispatchInputEvents(el);
             highlightField(el, "success");
-            newUndoEntries.push({ element: el, tag, prevValue, prevSelectedIndex });
+            newUndoEntries.push({
+              element: el,
+              tag,
+              inputType: "select",
+              prevValue,
+              prevChecked: false,
+              prevSelectedIndex,
+            });
             filledFields.push({
               fieldType: classification.type,
               fieldName: classification.label,
@@ -718,6 +1326,7 @@ export function executeAutofill(
           } else {
             failedCount++;
             highlightField(el, "error");
+            debugLogs.push(`Select mismatch for ${classification.label}: "${value}"`);
             const item: FieldReviewItem = {
               fieldId,
               fieldType: classification.type,
@@ -734,9 +1343,10 @@ export function executeAutofill(
         } else {
           skippedCount++;
         }
-      } catch {
+      } catch (err) {
         failedCount++;
         highlightField(el, "error");
+        debugLogs.push(`Write error for ${classification.label}: ${err instanceof Error ? err.message : "unknown"}`);
         const item: FieldReviewItem = {
           fieldId,
           fieldType: classification.type,
@@ -778,6 +1388,10 @@ export function executeAutofill(
       filledFields,
       fields: reviewItems,
       summary,
+      unmatchedCount: unmatchedFields.length,
+      unavailableCount,
+      unmatchedFields,
+      debugLogs,
       canUndo: undoStack.length > 0,
       duplicatePrevented: false,
       message,
@@ -809,6 +1423,13 @@ export function fillSingleField(
   }
 
   const { element: el, classification, reviewItem } = entry;
+  if ("isConnected" in el && el.isConnected === false) {
+    scannedFieldRegistry.delete(fieldId);
+    return {
+      success: false,
+      message: "Field is no longer attached to the page. Try rerunning detection.",
+    };
+  }
   const value =
     customValue !== undefined && customValue.trim() !== ""
       ? customValue.trim()
@@ -824,14 +1445,46 @@ export function fillSingleField(
   }
 
   const tag = (el.tagName || "").toUpperCase();
+  const inputType = ((el as HTMLInputElement).type || "text").toLowerCase();
   const prevValue =
     tag === "SELECT" ? "" : (el as HTMLInputElement | HTMLTextAreaElement).value ?? "";
+  const prevChecked = Boolean((el as HTMLInputElement).checked);
   const prevSelectedIndex =
     tag === "SELECT" ? (el as HTMLSelectElement).selectedIndex ?? 0 : -1;
 
   try {
-    if (tag === "INPUT" || tag === "TEXTAREA") {
-      setNativeValue(el as HTMLInputElement | HTMLTextAreaElement, value);
+    const radioSiblingsToUndo: UndoEntry[] = [];
+    if (inputType === "checkbox" || inputType === "radio") {
+      const boolVal = inputType === "radio" ? true : normalizeBooleanAnswer(value) ?? true;
+      if (inputType === "radio" && boolVal) {
+        const name = (el as HTMLInputElement).name;
+        const formScope = (el as HTMLInputElement).form ?? (typeof document !== "undefined" ? document : null);
+        if (name && formScope && typeof formScope.querySelectorAll === "function") {
+          for (const sibling of Array.from(
+            formScope.querySelectorAll<HTMLInputElement>("input[type='radio']")
+          )) {
+            if (sibling !== el && sibling.name === name && sibling.checked) {
+              radioSiblingsToUndo.push({
+                element: sibling,
+                tag: "INPUT",
+                inputType: "radio",
+                prevValue: sibling.value ?? "",
+                prevChecked: true,
+                prevSelectedIndex: -1,
+              });
+            }
+          }
+        }
+      }
+      (el as HTMLInputElement).checked = boolVal;
+      dispatchInputEvents(el);
+      highlightField(el, "success");
+    } else if (tag === "INPUT" || tag === "TEXTAREA") {
+      const formatted = formatValueForControl(
+        el as HTMLInputElement | HTMLTextAreaElement,
+        value
+      );
+      setNativeValue(el as HTMLInputElement | HTMLTextAreaElement, formatted);
       dispatchInputEvents(el);
       highlightField(el, "success");
     } else if (tag === "SELECT") {
@@ -849,7 +1502,10 @@ export function fillSingleField(
       return { success: false, message: "Unsupported element type." };
     }
 
-    undoStack.push({ element: el, tag, prevValue, prevSelectedIndex });
+    for (const siblingUndo of radioSiblingsToUndo) {
+      undoStack.push(siblingUndo);
+    }
+    undoStack.push({ element: el, tag, inputType, prevValue, prevChecked, prevSelectedIndex });
 
     const updatedItem: FieldReviewItem = {
       ...reviewItem,
@@ -887,10 +1543,13 @@ export function undoLastAutofill(): UndoAutofillResult {
   }
 
   let restoredCount = 0;
-  for (const item of undoStack) {
+  for (let i = undoStack.length - 1; i >= 0; i--) {
+    const item = undoStack[i];
     try {
       if (item.tag === "SELECT") {
         (item.element as HTMLSelectElement).selectedIndex = item.prevSelectedIndex;
+      } else if (item.inputType === "checkbox" || item.inputType === "radio") {
+        (item.element as HTMLInputElement).checked = item.prevChecked;
       } else {
         setNativeValue(
           item.element as HTMLInputElement | HTMLTextAreaElement,

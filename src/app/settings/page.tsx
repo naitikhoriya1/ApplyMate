@@ -398,6 +398,28 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between pt-3">
             <div>
               <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Autofill Personal Demographics (Opt-In)
+              </div>
+              <div className="text-xs text-zinc-500 mt-0.5">
+                Allow autofilling Date of Birth, Gender, Nationality, Marital Status, and Valid Passport fields when configured in your profile. EEO/government IDs remain permanently blocked.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={Boolean(extSettings.allowPersonalDemographics)}
+              onChange={(e) =>
+                updateExtSettings({
+                  ...extSettings,
+                  allowPersonalDemographics: e.target.checked,
+                })
+              }
+              className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+            />
+          </div>
+
+          <div className="flex items-center justify-between pt-3">
+            <div>
+              <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 Manual Submission Confirmation
               </div>
               <div className="text-xs text-zinc-500 mt-0.5">

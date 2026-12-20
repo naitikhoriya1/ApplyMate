@@ -34,12 +34,17 @@ import type {
 } from "./types";
 import { analyzeJobPage, analyzeSelectedText } from "../analyzer/jobAnalyzer";
 import { getDashboardPageUrl } from "./dashboardUrl";
-import { classifyAllFields } from "../autofill/fieldClassifier";
+import {
+  classifyAllFields,
+  extractFieldMetadata,
+  shouldSkipElement,
+} from "../autofill/fieldClassifier";
 import { DEFAULT_EXTENSION_SETTINGS, EXTERNAL_SETTINGS_KEY, normalizeExtensionSettings } from "./externalBridge";
 import {
   setNativeValue,
   dispatchInputEvents,
   highlightField,
+  isHiddenOrHoneypot,
 } from "../autofill/autofillEngine";
 import {
   executeAutofill,
@@ -62,7 +67,17 @@ let isButtonHidden = false;
 let globalOutsideClickBound = false;
 let awaitingConfirmFill = false;
 let extensionSettings: ExtensionSettings = { ...DEFAULT_EXTENSION_SETTINGS };
-let currentFormDetection: FormDetectionResult = detectApplicationForm();
+let currentFormDetection: FormDetectionResult = {
+  detected: false,
+  platform: "None",
+  fieldsCount: 0,
+  hasResumeUpload: false,
+  detectedFields: [],
+  classifiedTypes: [],
+  confidence: "none",
+};
+let isObserverActive = false;
+let clickRescanTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function refreshExtensionSettings(): Promise<void> {
   try {
@@ -752,7 +767,8 @@ function displayAutofillFeedback(result: AutofillExecutionResult): void {
 /**
  * Triggers full autofill against candidate profile
  */
-async function triggerAutofill(): Promise<AutofillExecutionResult> {
+async function triggerAutofill(options: { emitEventLog?: boolean } = {}): Promise<AutofillExecutionResult> {
+  const emitEventLog = options.emitEventLog ?? true;
   let profile: CandidateProfile | null = null;
   try {
     const res = (await ext.runtime.sendMessage({ type: "GET_PROFILE" })) as GetProfileResMessage;
@@ -762,10 +778,17 @@ async function triggerAutofill(): Promise<AutofillExecutionResult> {
   } catch {}
 
   const profileToUse: CandidateProfile = profile ?? DEFAULT_PROFILE;
-  const result = executeAutofill(profileToUse);
+  await refreshExtensionSettings();
+  const result = executeAutofill(profileToUse, {
+    allowPersonalDemographics: Boolean(extensionSettings.allowPersonalDemographics),
+    allowRadioCheckbox: true,
+  });
+  if (result.debugLogs?.length) {
+    console.debug("[ApplyMate Autofill Debug]", result.debugLogs);
+  }
   displayAutofillFeedback(result);
 
-  if (!result.duplicatePrevented) {
+  if (emitEventLog && !result.duplicatePrevented) {
     try {
       ext.runtime
         .sendMessage({
@@ -923,17 +946,42 @@ function initApplyMate(snapshot?: PageInfoPayload): void {
 }
 
 // ─── Lifecycle & Dynamic SPA Monitoring ───────────────────────────────────────
-void refreshExtensionSettings().then(() => {
-  if (document.readyState !== "loading") {
-    initApplyMate();
+function syncObserverState(): void {
+  const shouldObserve =
+    extensionSettings.showFloatingButton && extensionSettings.autoDetect;
+  if (shouldObserve && !isObserverActive) {
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+    isObserverActive = true;
+  } else if (!shouldObserve && isObserverActive) {
+    observer.disconnect();
+    isObserverActive = false;
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    if (clickRescanTimer) {
+      clearTimeout(clickRescanTimer);
+      clickRescanTimer = null;
+    }
   }
-});
+}
+
+function bootstrapApplyMate(): void {
+  void refreshExtensionSettings().then(() => {
+    syncObserverState();
+    initApplyMate();
+  });
+}
 
 if (ext.storage?.onChanged?.addListener) {
   ext.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local" || !changes[EXTERNAL_SETTINGS_KEY]) return;
     extensionSettings = normalizeExtensionSettings(changes[EXTERNAL_SETTINGS_KEY].newValue);
     awaitingConfirmFill = false;
+    syncObserverState();
     if (!extensionSettings.showFloatingButton) {
       document.getElementById(HOST_ID)?.remove();
       shadowRoot = null;
@@ -944,18 +992,18 @@ if (ext.storage?.onChanged?.addListener) {
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", () => {
-    void refreshExtensionSettings().then(() => initApplyMate());
-  });
+  document.addEventListener("DOMContentLoaded", bootstrapApplyMate, { once: true });
 } else {
-  initApplyMate();
+  bootstrapApplyMate();
 }
 
 // Monitor dynamic SPA route changes, multi-step wizard transitions, and DOM mutations
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 function handleDomChange(): void {
+  if (!extensionSettings.showFloatingButton || !extensionSettings.autoDetect) return;
   if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
+    debounceTimer = null;
     const prevDetected = currentFormDetection.detected;
     const prevFieldsCount = currentFormDetection.fieldsCount;
     const prevTypesSig = currentFormDetection.classifiedTypes.join(",");
@@ -1001,6 +1049,7 @@ function mutationHasFormControls(mutations: MutationRecord[]): boolean {
 document.addEventListener(
   "click",
   (e) => {
+    if (!extensionSettings.showFloatingButton || !extensionSettings.autoDetect) return;
     const target = e.target as HTMLElement | null;
     const btn = target?.closest?.("button, [role='button'], input[type='button']");
     if (!btn || btn.closest(`#${HOST_ID}`)) return;
@@ -1013,7 +1062,11 @@ document.addEventListener(
       .toLowerCase()
       .trim();
     if (/\b(next|continue|save\s*and\s*continue|proceed|review)\b/.test(label)) {
-      setTimeout(handleDomChange, 450);
+      if (clickRescanTimer) clearTimeout(clickRescanTimer);
+      clickRescanTimer = setTimeout(() => {
+        clickRescanTimer = null;
+        handleDomChange();
+      }, 450);
     }
   },
   { capture: true }
@@ -1023,14 +1076,10 @@ window.addEventListener("popstate", handleDomChange);
 window.addEventListener("hashchange", handleDomChange);
 
 const observer = new MutationObserver((mutations) => {
-  if (!extensionSettings.autoDetect) return;
+  if (!extensionSettings.showFloatingButton || !extensionSettings.autoDetect) return;
   if (mutationHasFormControls(mutations)) {
     handleDomChange();
   }
-});
-observer.observe(document.documentElement, {
-  childList: true,
-  subtree: true,
 });
 
 // ─── WebExtension Message Listener (Toolbar Popup queries) ────────────────────
@@ -1052,15 +1101,24 @@ ext.runtime.onMessage.addListener(
         return false;
       }
 
-      // Prefer currently focused textarea, otherwise first visible textarea outside ApplyMate
+      // Prefer currently focused safe/visible textarea, otherwise first safe/visible textarea outside ApplyMate
+      const isSafeVisibleTextarea = (ta: HTMLTextAreaElement): boolean => {
+        if (ta.disabled || ta.readOnly) return false;
+        if (ta.closest("#applymate-extension-root")) return false;
+        if (isHiddenOrHoneypot(ta)) return false;
+        const meta = extractFieldMetadata(ta);
+        if (shouldSkipElement(meta)) return false;
+        return true;
+      };
+
       const active = document.activeElement;
       const target =
         active &&
         active.tagName === "TEXTAREA" &&
-        !active.closest("#applymate-extension-root")
+        isSafeVisibleTextarea(active as HTMLTextAreaElement)
           ? (active as HTMLTextAreaElement)
           : Array.from(document.querySelectorAll<HTMLTextAreaElement>("textarea")).find(
-              (ta) => !ta.disabled && !ta.readOnly && !ta.closest("#applymate-extension-root")
+              isSafeVisibleTextarea
             );
 
       if (!target) {
@@ -1145,7 +1203,8 @@ ext.runtime.onMessage.addListener(
     }
 
     if (message.type === "TRIGGER_AUTOFILL") {
-      triggerAutofill().then((res) => {
+      // Background router records AUTOFILL_RES for popup/command-triggered runs.
+      triggerAutofill({ emitEventLog: false }).then((res) => {
         const response: AutofillResMessage = {
           type: "AUTOFILL_RES",
           payload: res,

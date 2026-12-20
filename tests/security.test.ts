@@ -119,3 +119,40 @@ test("API guard enforces rate limiting, optional bearer auth, body size cap, and
   }
 });
 
+test("CORS preflight headers permit token auth headers", () => {
+  const req = new Request("http://localhost:3000/api/ai/answer", {
+    headers: { origin: "safari-web-extension://abc-123" },
+  });
+  const headers = getCorsHeaders(req);
+  assert.match(headers["Access-Control-Allow-Headers"] ?? "", /Authorization/i);
+  assert.match(headers["Access-Control-Allow-Headers"] ?? "", /X-ApplyMate-Token/i);
+});
+
+test("InMemoryRateLimiter caps active keys and parseJsonWithSizeLimit enforces streaming byte cap", async () => {
+  const limiter = new InMemoryRateLimiter(3);
+  limiter.check("k1", 5, 60_000, 1000);
+  limiter.check("k2", 5, 60_000, 1001);
+  limiter.check("k3", 5, 60_000, 1002);
+  limiter.check("k4", 5, 60_000, 1003);
+  assert.strictEqual(limiter.size(), 3);
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode('{"a":"' + "x".repeat(80)));
+      controller.enqueue(encoder.encode("y".repeat(80) + '"}'));
+      controller.close();
+    },
+  });
+  const streamedReq = new Request("http://localhost:3000/api/ai/answer", {
+    method: "POST",
+    body: stream,
+    duplex: "half",
+  } as RequestInit);
+  const res = await parseJsonWithSizeLimit(streamedReq, 100);
+  assert.strictEqual(res.ok, false);
+  if (!res.ok) {
+    assert.strictEqual(res.status, 413);
+  }
+});
+

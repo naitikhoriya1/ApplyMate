@@ -340,7 +340,7 @@ async function sendToExtension<TResponse>(
  * in a web tab (best-effort, non-blocking).
  */
 async function auditSyncPayload(
-  kind: "profile" | "event_log",
+  kind: "profile_summary" | "event_log" | "event_log_batch",
   payload: unknown
 ): Promise<void> {
   if (typeof fetch !== "function" || typeof window === "undefined") return;
@@ -396,7 +396,15 @@ export async function pushProfileToExtension(
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   if (!options.skipAudit) {
-    auditSyncPayload("profile", profile).catch(() => {});
+    const summary = {
+      hasIdentity:
+        profile.personal.firstName.trim().length > 0 &&
+        profile.personal.email.trim().length > 0,
+      skillsCount: profile.skills.length,
+      experienceCount: profile.experience.length,
+      educationCount: profile.education.length,
+    };
+    auditSyncPayload("profile_summary", summary).catch(() => {});
   }
 
   const transport = await sendToExtension<ProfileSyncResMessage>(
@@ -504,12 +512,18 @@ export async function pullEventLogsFromExtension(
     try {
       const existingRaw = localStorage.getItem(EXTENSION_EVENT_LOGS_KEY);
       const existing = existingRaw ? (JSON.parse(existingRaw) as AutofillEventLog[]) : [];
-      const merged = [...events, ...(Array.isArray(existing) ? existing : [])].slice(0, 100);
+      const seenIds = new Set<string>();
+      const merged: AutofillEventLog[] = [];
+      for (const entry of [...events, ...(Array.isArray(existing) ? existing : [])]) {
+        if (!entry || typeof entry !== "object") continue;
+        if (entry.id && seenIds.has(entry.id)) continue;
+        if (entry.id) seenIds.add(entry.id);
+        merged.push(entry);
+        if (merged.length >= 100) break;
+      }
       localStorage.setItem(EXTENSION_EVENT_LOGS_KEY, JSON.stringify(merged));
     } catch {}
-    for (const ev of events.slice(0, 5)) {
-      auditSyncPayload("event_log", ev).catch(() => {});
-    }
+    auditSyncPayload("event_log_batch", events.slice(0, 50)).catch(() => {});
   }
 
   notifySyncStatus({ connected: true, lastSyncedAt: new Date().toISOString() });

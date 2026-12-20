@@ -24,7 +24,9 @@ import type {
 import {
   EventLogQueue,
   EXTERNAL_SETTINGS_KEY,
+  EXTERNAL_SETUP_COMPLETED_KEY,
   handleExternalBridgeMessage,
+  hasCandidateIdentity,
   normalizeExtensionSettings,
 } from "./externalBridge.ts";
 
@@ -204,6 +206,35 @@ export async function routeInternalMessage(
       const res = await deps.readStorage(EXTERNAL_SETTINGS_KEY);
       const settings = normalizeExtensionSettings(res?.[EXTERNAL_SETTINGS_KEY]);
       return { type: "GET_SETTINGS_RES", payload: settings };
+    }
+
+    case "SAVE_PROFILE": {
+      if (sender.tab) {
+        return {
+          type: "SAVE_PROFILE_RES",
+          payload: {
+            success: false,
+            reason: "SAVE_PROFILE is restricted to extension pages.",
+          },
+        };
+      }
+      const sanitized = sanitizeProfileData(message.payload);
+      const profileToSave: CandidateProfile = {
+        ...sanitized.profile,
+        updatedAt: sanitized.profile.updatedAt || new Date().toISOString(),
+      };
+      const items: Record<string, unknown> = {
+        [ROUTER_PROFILE_KEY]: profileToSave,
+        [EXTERNAL_SETUP_COMPLETED_KEY]: hasCandidateIdentity(profileToSave),
+      };
+      await deps.writeStorage(items);
+      return {
+        type: "SAVE_PROFILE_RES",
+        payload: {
+          success: true,
+          updatedAt: profileToSave.updatedAt,
+        },
+      };
     }
 
     case "TRIGGER_AUTOFILL":

@@ -15,6 +15,7 @@ export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
   showFloatingButton: true,
   autoDetect: true,
   confirmBeforeFill: true,
+  allowPersonalDemographics: false,
 };
 
 let cachedSettings: ExtensionSettings | null = null;
@@ -47,6 +48,10 @@ export function loadExtensionSettings(): ExtensionSettings {
         typeof parsed.confirmBeforeFill === "boolean"
           ? parsed.confirmBeforeFill
           : DEFAULT_EXTENSION_SETTINGS.confirmBeforeFill,
+      allowPersonalDemographics:
+        typeof parsed.allowPersonalDemographics === "boolean"
+          ? parsed.allowPersonalDemographics
+          : DEFAULT_EXTENSION_SETTINGS.allowPersonalDemographics,
       updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : undefined,
     };
   } catch {
@@ -59,6 +64,7 @@ export function saveExtensionSettings(next: ExtensionSettings): ExtensionSetting
     showFloatingButton: Boolean(next.showFloatingButton),
     autoDetect: Boolean(next.autoDetect),
     confirmBeforeFill: Boolean(next.confirmBeforeFill),
+    allowPersonalDemographics: Boolean(next.allowPersonalDemographics),
     updatedAt: new Date().toISOString(),
   };
   cachedSettings = updated;

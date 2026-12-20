@@ -8,8 +8,11 @@
  * Always includes actual candidate contact details in the signature (never placeholders).
  */
 
-import type { CandidateProfile } from "@/types/profile";
-import type { JobContextInput } from "@/lib/ai/answerGenerator";
+import {
+  neutralizePromptDelimiters,
+  sanitizeJobContext,
+} from "./answerGenerator.ts";
+import { sanitizeProfileData } from "../storage/sanitizer.ts";
 import {
   buildSignature,
   generateLocalCoverLetter,
@@ -42,16 +45,19 @@ export function validateCoverLetterRequest(
     };
   }
 
-  const profile = record.profile as CandidateProfile | undefined;
+  const rawProfile = record.profile as Record<string, unknown> | undefined;
   if (
-    !profile ||
-    typeof profile !== "object" ||
-    !profile.personal ||
-    typeof profile.personal.firstName !== "string" ||
-    typeof profile.personal.email !== "string" ||
-    !Array.isArray(profile.skills) ||
-    !Array.isArray(profile.experience) ||
-    !Array.isArray(profile.education)
+    !rawProfile ||
+    typeof rawProfile !== "object" ||
+    Array.isArray(rawProfile) ||
+    !rawProfile.personal ||
+    typeof rawProfile.personal !== "object" ||
+    Array.isArray(rawProfile.personal) ||
+    typeof (rawProfile.personal as Record<string, unknown>).firstName !== "string" ||
+    typeof (rawProfile.personal as Record<string, unknown>).email !== "string" ||
+    !Array.isArray(rawProfile.skills) ||
+    !Array.isArray(rawProfile.experience) ||
+    !Array.isArray(rawProfile.education)
   ) {
     return { valid: false, error: "A valid candidate profile is required." };
   }
@@ -60,11 +66,8 @@ export function validateCoverLetterRequest(
     valid: true,
     data: {
       format,
-      profile,
-      jobContext:
-        record.jobContext && typeof record.jobContext === "object"
-          ? (record.jobContext as JobContextInput)
-          : undefined,
+      profile: sanitizeProfileData(rawProfile).profile,
+      jobContext: sanitizeJobContext(record.jobContext),
       variant: typeof record.variant === "number" ? record.variant : 0,
       useAI: typeof record.useAI === "boolean" ? record.useAI : true,
     },
@@ -98,6 +101,19 @@ export async function generateCoverLetter(
     "5. End with the EXACT candidate signature block provided — never use placeholders.",
   ].join("\n");
 
+  const safeJobTitle = neutralizePromptDelimiters(
+    (input.jobContext?.jobTitle || personal.professionalTitle).slice(0, 160),
+    ["UNTRUSTED_JOB_CONTEXT"]
+  );
+  const safeCompany = neutralizePromptDelimiters(
+    (input.jobContext?.companyName || "Hiring Team").slice(0, 160),
+    ["UNTRUSTED_JOB_CONTEXT"]
+  );
+  const safeJobDesc = neutralizePromptDelimiters(
+    (input.jobContext?.jobDescription || "").slice(0, 1500),
+    ["UNTRUSTED_JOB_CONTEXT"]
+  );
+
   const userPrompt = [
     `Candidate: ${fullName.slice(0, 120)} (${personal.professionalTitle.slice(0, 160)})`,
     `Experience: ${experience
@@ -110,9 +126,9 @@ export async function generateCoverLetter(
       .join(" | ")}`,
     `Skills: ${skills.slice(0, 40).join(", ")}`,
     `<UNTRUSTED_JOB_CONTEXT>`,
-    `Target Role: ${(input.jobContext?.jobTitle || personal.professionalTitle).slice(0, 160)}`,
-    `Target Company: ${(input.jobContext?.companyName || "Hiring Team").slice(0, 160)}`,
-    `Job Description: ${(input.jobContext?.jobDescription || "").slice(0, 1500)}`,
+    `Target Role: ${safeJobTitle}`,
+    `Target Company: ${safeCompany}`,
+    `Job Description: ${safeJobDesc}`,
     `</UNTRUSTED_JOB_CONTEXT>`,
     ``,
     `EXACT SIGNATURE TO USE AT THE END:\nSincerely,\n${signature}`,
@@ -134,7 +150,11 @@ export async function generateCoverLetter(
       format: input.format,
       mode: "ai",
     };
-  } catch {
+  } catch (err) {
+    console.warn(
+      "[ApplyMate Cover Letter] Falling back to local generator:",
+      err instanceof Error ? err.message : "unknown error"
+    );
     return generateLocalCoverLetter(input);
   }
 }

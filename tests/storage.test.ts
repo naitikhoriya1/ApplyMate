@@ -12,7 +12,7 @@ import {
   isValid,
 } from "../src/lib/validation/profileValidation.ts";
 import { SAMPLE_PROFILE as DEFAULT_PROFILE } from "./fixtures/sampleProfile.ts";
-import { EMPTY_PROFILE } from "../src/lib/profile/defaultProfile.ts";
+import { EMPTY_PROFILE, createEmptyProfile } from "../src/lib/profile/defaultProfile.ts";
 import type { CandidateProfile } from "../src/types/profile.ts";
 
 test("MemoryStorageAdapter handles get, set, remove, clear, and getAll", async () => {
@@ -396,4 +396,19 @@ test("sanitizeProfileData flags healed=true and records issues for malformed nes
   assert.ok(res.issues.some((i) => i.includes("personal.lastName")));
   assert.ok(res.issues.some((i) => i.includes("preferences.willingToRelocate")));
   assert.ok(res.issues.some((i) => i.includes("updatedAt")));
+});
+
+test("createEmptyProfile returns isolated deep clones and updateSection does not share nested arrays", async () => {
+  const a = createEmptyProfile();
+  const b = createEmptyProfile();
+  a.skills.push("Playwright");
+  a.technicalSkills?.primarySkills.push("TypeScript");
+  assert.strictEqual(b.skills.length, 0);
+  assert.strictEqual(b.technicalSkills?.primarySkills.length, 0);
+  assert.strictEqual(EMPTY_PROFILE.skills.length, 0);
+
+  const service = new ProfileStorageService(new MemoryStorageAdapter());
+  const updated = await service.updateSection("technicalSkills", { skillSummary: "QA" });
+  updated.technicalSkills?.frameworks.push("Next.js");
+  assert.strictEqual(EMPTY_PROFILE.technicalSkills?.frameworks.length, 0);
 });

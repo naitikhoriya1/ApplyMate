@@ -112,24 +112,56 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
   }
 
   // src/lib/profile/completion.ts
-  function computeProfileCompletion(p) {
-    const checks = [
-      !!p.personal?.firstName?.trim(),
-      !!p.personal?.lastName?.trim(),
-      !!p.personal?.email?.trim(),
-      !!p.personal?.phone?.trim(),
-      !!p.personal?.location?.trim(),
-      !!p.personal?.professionalTitle?.trim(),
-      !!p.personal?.bio?.trim(),
-      !!p.social?.linkedin?.trim(),
-      !!p.social?.github?.trim(),
-      Array.isArray(p.experience) && p.experience.length > 0,
-      Array.isArray(p.education) && p.education.length > 0,
-      Array.isArray(p.skills) && p.skills.length >= 5,
-      !!p.preferences?.workAuthorization?.trim(),
-      !!p.preferences?.noticePeriod?.trim()
+  function getRecommendedFieldStatuses(p) {
+    const hasAddress = Boolean(
+      p.address?.city?.trim() || p.address?.currentAddress?.trim() || p.personal?.location?.trim()
+    );
+    const hasExperience = Array.isArray(p.experience) && p.experience.length > 0 || Boolean(p.professional?.totalExperience?.trim() || p.professional?.currentCompany?.trim());
+    const hasEducation = Array.isArray(p.education) && p.education.length > 0 || Boolean(
+      p.educationSummary?.degree?.trim() || p.educationSummary?.institutionName?.trim() || p.educationSummary?.collegeName?.trim()
+    );
+    const skillCount = (/* @__PURE__ */ new Set([
+      ...Array.isArray(p.skills) ? p.skills : [],
+      ...p.technicalSkills?.technicalSkills ?? [],
+      ...p.technicalSkills?.primarySkills ?? []
+    ])).size;
+    const hasNotice = Boolean(
+      p.preferences?.noticePeriod?.trim() || p.professional?.noticePeriod?.trim()
+    );
+    const hasExpectedSalary = Boolean(
+      p.preferences?.desiredSalary?.trim() || p.compensation?.expectedSalary?.trim() || p.compensation?.expectedCtc?.trim()
+    );
+    const hasWorkAuth = Boolean(
+      p.preferences?.workAuthorization?.trim() || p.workAuthorizationDetails?.workAuthorizationStatus?.trim()
+    );
+    const hasHrAnswers = Boolean(
+      p.hrQuestions?.tellMeAboutYourself?.trim() || p.hrQuestions?.whyShouldWeHireYou?.trim() || p.personal?.bio?.trim()
+    );
+    return [
+      { key: "firstName", label: "First Name", section: "Personal", completed: !!p.personal?.firstName?.trim() },
+      { key: "lastName", label: "Last Name", section: "Personal", completed: !!p.personal?.lastName?.trim() },
+      { key: "email", label: "Email Address", section: "Personal", completed: !!p.personal?.email?.trim() },
+      { key: "phone", label: "Phone Number", section: "Personal", completed: !!p.personal?.phone?.trim() },
+      { key: "location", label: "City / Location", section: "Address", completed: hasAddress },
+      { key: "professionalTitle", label: "Current Title / Role", section: "Professional", completed: !!p.personal?.professionalTitle?.trim() || !!p.professional?.currentJobTitle?.trim() },
+      { key: "bio", label: "Professional Bio / Summary", section: "Personal", completed: !!p.personal?.bio?.trim() || !!p.hrQuestions?.professionalSummary?.trim() },
+      { key: "linkedin", label: "LinkedIn URL", section: "Online Profiles", completed: !!p.social?.linkedin?.trim() },
+      { key: "github", label: "GitHub / Portfolio URL", section: "Online Profiles", completed: !!p.social?.github?.trim() || !!p.social?.portfolio?.trim() },
+      { key: "experience", label: "Work Experience", section: "Professional", completed: hasExperience },
+      { key: "education", label: "Education Details", section: "Education", completed: hasEducation },
+      { key: "skills", label: "Technical Skills (5+)", section: "Skills", completed: skillCount >= 5 },
+      { key: "workAuthorization", label: "Work Authorization", section: "Work Auth", completed: hasWorkAuth },
+      { key: "noticePeriod", label: "Notice Period", section: "Professional", completed: hasNotice },
+      { key: "expectedSalary", label: "Expected Salary / CTC", section: "Compensation", completed: hasExpectedSalary },
+      { key: "hrQuestions", label: "HR / Screening Answers", section: "HR Questions", completed: hasHrAnswers }
     ];
-    const done = checks.filter(Boolean).length;
+  }
+  function getMissingRecommendedFields(p) {
+    return getRecommendedFieldStatuses(p).filter((item) => !item.completed);
+  }
+  function computeProfileCompletion(p) {
+    const checks = getRecommendedFieldStatuses(p);
+    const done = checks.filter((c) => c.completed).length;
     return Math.round(done / checks.length * 100);
   }
 
@@ -158,6 +190,8 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
   var profileJobTitle = $("profile-job-title");
   var completionBar = $("completion-bar");
   var completionPct = $("completion-pct");
+  var completionMissing = $("completion-missing");
+  var openOptionsBtn = $("open-options-btn");
   var autofillBtn = $("autofill-btn");
   var autofillBtnText = $("autofill-btn-text");
   var autofillBtnSub = $("autofill-btn-sub");
@@ -167,11 +201,14 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
   var statFilled = $("stat-filled");
   var statSkipped = $("stat-skipped");
   var statFailed = $("stat-failed");
+  var statUnmatched = $("stat-unmatched");
+  var statUnavailable = $("stat-unavailable");
   var manualBanner = $("manual-banner");
   var manualBannerText = $("manual-banner-text");
   var undoBtn = $("undo-btn");
   var rerunBtn = $("rerun-btn");
   var reviewList = $("review-list");
+  var unmatchedList = $("unmatched-list");
   var analyzeJobBtn = $("analyze-job-btn");
   var analyzeSelBtn = $("analyze-selection-btn");
   var jobFieldsWrap = $("job-fields");
@@ -246,6 +283,8 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
     const pct = computeProfileCompletion(profile);
     completionBar.style.width = `${pct}%`;
     completionPct.textContent = `${pct}%`;
+    const missing = getMissingRecommendedFields(profile);
+    completionMissing.textContent = missing.length > 0 ? `${missing.length} recommended field${missing.length === 1 ? "" : "s"} missing` : "All recommended fields completed";
   }
   function renderPageInfo(payload) {
     if (!payload) {
@@ -324,6 +363,8 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
     statFilled.textContent = String(summary.filledFields);
     statSkipped.textContent = String(summary.skippedFields);
     statFailed.textContent = String(summary.failedFields);
+    statUnmatched.textContent = String(result.unmatchedCount ?? 0);
+    statUnavailable.textContent = String(result.unavailableCount ?? 0);
     const manualCount = summary.manualAttentionFields ?? 0;
     if (manualCount > 0) {
       manualBanner.classList.remove("hidden");
@@ -332,6 +373,21 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
       manualBanner.classList.add("hidden");
     }
     undoBtn.disabled = !result.canUndo;
+    const unmatched = result.unmatchedFields ?? [];
+    if (unmatched.length > 0) {
+      unmatchedList.innerHTML = `
+      <details style="font-size:10px;color:var(--fg-3);background:var(--bg-2);border:1px solid var(--border);border-radius:8px;padding:6px 8px;">
+        <summary style="cursor:pointer;font-weight:700;">Review ${unmatched.length} unmatched field${unmatched.length === 1 ? "" : "s"}</summary>
+        <ul style="margin-top:4px;padding-left:14px;">
+          ${unmatched.slice(0, 12).map(
+        (u) => `<li>${escapeHtml(u.label)} <span style="opacity:.7">(${escapeHtml(u.inputType)})</span></li>`
+      ).join("")}
+        </ul>
+      </details>
+    `;
+    } else {
+      unmatchedList.innerHTML = "";
+    }
     const fields = result.fields ?? [];
     if (fields.length === 0) {
       reviewList.innerHTML = "";
@@ -759,6 +815,13 @@ ${bodyLines.join("\n")}` : bodyLines.join("\n");
       }
     });
     loadAll();
+    openOptionsBtn.addEventListener("click", () => {
+      if (typeof ext.runtime?.openOptionsPage === "function") {
+        void ext.runtime.openOptionsPage();
+      } else if (typeof ext.tabs?.create === "function") {
+        void ext.tabs.create({ url: ext.runtime.getURL("options.html") });
+      }
+    });
     refreshBtn.addEventListener("click", loadAll);
     retryBtn.addEventListener("click", loadAll);
     autofillBtn.addEventListener("click", triggerAutofill);

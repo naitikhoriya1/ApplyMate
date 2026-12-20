@@ -1,5 +1,180 @@
 "use strict";
 (() => {
+  // src/lib/profile/defaultProfile.ts
+  var EMPTY_ADDRESS = {
+    currentAddress: "",
+    permanentAddress: "",
+    houseNumber: "",
+    streetName: "",
+    city: "",
+    state: "",
+    country: "",
+    pinCode: "",
+    sameAsPermanent: false
+  };
+  var EMPTY_PROFESSIONAL = {
+    currentCompany: "",
+    currentJobTitle: "",
+    currentDesignation: "",
+    currentEmploymentStatus: "",
+    totalExperience: "",
+    relevantExperience: "",
+    experienceYears: "",
+    experienceMonths: "",
+    internshipExperience: "",
+    previousCompany: "",
+    previousJobTitle: "",
+    previousEmploymentDescription: "",
+    noticePeriod: "",
+    noticePeriodDays: "",
+    servingNoticePeriod: false,
+    availableToJoin: "",
+    immediateJoiner: false,
+    expectedJoiningDate: "",
+    lastWorkingDate: ""
+  };
+  var EMPTY_COMPENSATION = {
+    currentSalary: "",
+    currentCtc: "",
+    currentAnnualCtc: "",
+    currentMonthlySalary: "",
+    expectedSalary: "",
+    expectedCtc: "",
+    expectedAnnualCtc: "",
+    expectedMonthlySalary: "",
+    salaryCurrency: "INR",
+    salaryNegotiable: true
+  };
+  var EMPTY_EDUCATION_SUMMARY = {
+    highestQualification: "",
+    degree: "",
+    educationLevel: "",
+    fieldOfStudy: "",
+    specialization: "",
+    collegeName: "",
+    universityName: "",
+    institutionName: "",
+    graduationYear: "",
+    yearOfPassing: "",
+    educationStartYear: "",
+    educationEndYear: "",
+    cgpa: "",
+    percentage: "",
+    academicProjects: "",
+    certifications: ""
+  };
+  var EMPTY_TECHNICAL_SKILLS = {
+    technicalSkills: [],
+    primarySkills: [],
+    secondarySkills: [],
+    programmingLanguages: [],
+    frameworks: [],
+    testingTools: [],
+    automationTestingTools: [],
+    apiTestingTools: [],
+    databaseSkills: [],
+    toolsAndTechnologies: [],
+    manualTestingExperience: "",
+    automationTestingExperience: "",
+    apiTestingExperience: "",
+    seleniumExperience: "",
+    playwrightExperience: "",
+    cypressExperience: "",
+    sqlExperience: "",
+    skillSummary: ""
+  };
+  var EMPTY_WORK_AUTHORIZATION_DETAILS = {
+    authorizedToWork: true,
+    workAuthorizationStatus: "",
+    visaStatus: "",
+    requireVisaSponsorship: false,
+    validPassport: false,
+    willingToUndergoBackgroundVerification: true
+  };
+  var EMPTY_HR_QUESTIONS = {
+    tellMeAboutYourself: "",
+    professionalSummary: "",
+    careerObjective: "",
+    whyShouldWeHireYou: "",
+    whyInterestedInRole: "",
+    whyJoinCompany: "",
+    whyLookingForChange: "",
+    strengths: "",
+    weaknesses: "",
+    careerGoals: "",
+    greatestAchievement: "",
+    relevantProjectExperience: "",
+    problemSolvingExperience: "",
+    additionalInformation: "",
+    coverLetter: "",
+    recruiterMessage: ""
+  };
+  var EMPTY_DOCUMENTS = {
+    resume: "",
+    coverLetter: "",
+    profilePhoto: "",
+    portfolio: "",
+    certificates: "",
+    academicTranscript: "",
+    experienceLetter: "",
+    payslip: "",
+    otherDocuments: ""
+  };
+  var EMPTY_PROFILE = {
+    personal: {
+      firstName: "",
+      middleName: "",
+      lastName: "",
+      fullName: "",
+      professionalTitle: "",
+      email: "",
+      phone: "",
+      countryCode: "",
+      location: "",
+      bio: "",
+      dateOfBirth: "",
+      gender: "",
+      nationality: "",
+      maritalStatus: ""
+    },
+    social: {
+      linkedin: "",
+      github: "",
+      portfolio: "",
+      personalWebsite: ""
+    },
+    experience: [],
+    education: [],
+    skills: [],
+    preferences: {
+      workAuthorization: "",
+      requiresSponsorship: false,
+      noticePeriod: "",
+      desiredSalary: "",
+      currency: "INR",
+      openToRemote: true,
+      preferredLocations: [],
+      jobTitles: [],
+      willingToRelocate: false,
+      preferredJobRole: "",
+      currentLocation: "",
+      preferredWorkMode: "",
+      preferredShift: "",
+      willingToWorkNightShifts: false,
+      willingToTravel: false,
+      interviewAvailability: ""
+    },
+    address: { ...EMPTY_ADDRESS },
+    professional: { ...EMPTY_PROFESSIONAL },
+    compensation: { ...EMPTY_COMPENSATION },
+    educationSummary: { ...EMPTY_EDUCATION_SUMMARY },
+    technicalSkills: structuredClone(EMPTY_TECHNICAL_SKILLS),
+    workAuthorizationDetails: { ...EMPTY_WORK_AUTHORIZATION_DETAILS },
+    hrQuestions: { ...EMPTY_HR_QUESTIONS },
+    documents: { ...EMPTY_DOCUMENTS },
+    updatedAt: ""
+  };
+
   // src/lib/security/origins.ts
   var DEV_DASHBOARD_ORIGINS = [
     "http://localhost:3000",

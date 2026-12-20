@@ -158,6 +158,40 @@ export class ProfileStorageService {
   }
 
   /**
+   * Partial update for any extended structured profile section
+   * (address, professional, compensation, educationSummary, technicalSkills,
+   * workAuthorizationDetails, hrQuestions, documents) without overwriting other sections.
+   */
+  async updateSection<
+    K extends
+      | "address"
+      | "professional"
+      | "compensation"
+      | "educationSummary"
+      | "technicalSkills"
+      | "workAuthorizationDetails"
+      | "hrQuestions"
+      | "documents"
+  >(
+    section: K,
+    patch: Partial<NonNullable<CandidateProfile[K]>>
+  ): Promise<CandidateProfile> {
+    const current = await this.getProfile();
+    const baseSection = structuredClone(EMPTY_PROFILE[section] ?? {}) as Record<string, unknown>;
+    const existingSection = (current[section] ?? {}) as Record<string, unknown>;
+    const updated: CandidateProfile = {
+      ...current,
+      [section]: {
+        ...baseSection,
+        ...existingSection,
+        ...patch,
+      },
+    };
+    await this.saveProfile(updated);
+    return updated;
+  }
+
+  /**
    * Replace skills array.
    */
   async updateSkills(skills: string[]): Promise<CandidateProfile> {

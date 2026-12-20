@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * PersonalInfoForm — Editable personal + contact + social links section.
+ * PersonalInfoForm — Editable personal + contact + demographic + online links section.
  */
 
 import React, { useState } from "react";
@@ -75,11 +75,17 @@ export function PersonalInfoForm({
   const field = (
     key: keyof PersonalInfo,
     label: string,
-    opts?: { required?: boolean; placeholder?: string; icon?: React.ReactNode }
+    opts?: {
+      required?: boolean;
+      placeholder?: string;
+      icon?: React.ReactNode;
+      type?: string;
+    }
   ) => (
     <FormField label={label} error={pErrors[key]} required={opts?.required}>
       <Input
-        value={p[key]}
+        type={opts?.type ?? "text"}
+        value={(p[key] as string | undefined) ?? ""}
         onChange={(e) => updatePersonalDraft({ ...p, [key]: e.target.value })}
         disabled={!editing}
         error={!!pErrors[key]}
@@ -97,7 +103,7 @@ export function PersonalInfoForm({
   ) => (
     <FormField label={label} error={sErrors[key]}>
       <Input
-        value={s[key]}
+        value={(s[key] as string | undefined) ?? ""}
         onChange={(e) => updateSocialDraft({ ...s, [key]: e.target.value })}
         disabled={!editing}
         error={!!sErrors[key]}
@@ -112,8 +118,8 @@ export function PersonalInfoForm({
       <CardContent className="pt-6">
         <SectionHeader
           icon={<User size={18} />}
-          title="Personal Information"
-          description="Your identity and contact details used to autofill job applications."
+          title="Personal Information & Online Profiles"
+          description="Your identity, contact details, optional demographics, and social links."
           action={
             editing ? (
               <div className="flex gap-2">
@@ -128,20 +134,23 @@ export function PersonalInfoForm({
           }
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {field("firstName", "First Name", { required: true, placeholder: "First name" })}
+          {field("middleName", "Middle Name", { placeholder: "Middle name (optional)" })}
           {field("lastName", "Last Name", { required: true, placeholder: "Last name" })}
+          {field("fullName", "Full Name (Override)", { placeholder: "Auto-derived if blank" })}
           {field("professionalTitle", "Professional Title", {
             required: true,
-            placeholder: "e.g. Software Engineer",
+            placeholder: "e.g. QA Automation Engineer",
           })}
           {field("email", "Email Address", {
             required: true,
             placeholder: "you@example.com",
             icon: <Mail size={15} />,
           })}
+          {field("countryCode", "Country Code", { placeholder: "+91" })}
           {field("phone", "Phone Number", {
-            placeholder: "+91 7877816484",
+            placeholder: "+91 9876543210",
             icon: <Phone size={15} />,
           })}
           {field("location", "Location", {
@@ -149,10 +158,14 @@ export function PersonalInfoForm({
             placeholder: "Delhi, India",
             icon: <MapPin size={15} />,
           })}
+          {field("dateOfBirth", "Date of Birth", { type: "date" })}
+          {field("gender", "Gender", { placeholder: "e.g. Male / Female / Prefer not to say" })}
+          {field("nationality", "Nationality", { placeholder: "e.g. Indian" })}
+          {field("maritalStatus", "Marital Status", { placeholder: "e.g. Single / Married" })}
         </div>
 
         <div className="mt-4">
-          <FormField label="Professional Bio" hint="A short summary used in cover letters and profiles.">
+          <FormField label="Professional Bio" hint="A short summary used in profiles and cover letters.">
             <Textarea
               value={p.bio}
               onChange={(e) => updatePersonalDraft({ ...p, bio: e.target.value })}
@@ -165,16 +178,16 @@ export function PersonalInfoForm({
 
         <div className="mt-6 pt-5 border-t border-zinc-100 dark:border-zinc-800">
           <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-4">
-            Online Presence
+            Online Profiles
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {socialField("linkedin", "LinkedIn", <LinkedinIcon size={15} />, "https://linkedin.com/in/username")}
-            {socialField("github", "GitHub", <GithubIcon size={15} />, "https://github.com/username")}
-            {socialField("portfolio", "Portfolio / Website", <Globe size={15} />, "https://yoursite.com")}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {socialField("linkedin", "LinkedIn URL", <LinkedinIcon size={15} />, "https://linkedin.com/in/username")}
+            {socialField("github", "GitHub URL", <GithubIcon size={15} />, "https://github.com/username")}
+            {socialField("portfolio", "Portfolio URL", <Globe size={15} />, "https://portfolio.dev")}
+            {socialField("personalWebsite", "Personal Website", <Globe size={15} />, "https://yoursite.com")}
           </div>
         </div>
       </CardContent>
     </Card>
   );
 }
-

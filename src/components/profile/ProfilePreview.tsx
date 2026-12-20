@@ -28,10 +28,24 @@ interface ProfilePreviewProps {
 }
 
 export function ProfilePreview({ profile }: ProfilePreviewProps) {
-  const { personal, social, experience, education, skills, preferences } = profile;
+  const {
+    personal,
+    social,
+    experience,
+    education,
+    skills,
+    preferences,
+    address,
+    professional,
+    compensation,
+  } = profile;
   const safeLinkedin = toSafeHttpUrl(social.linkedin);
   const safeGithub = toSafeHttpUrl(social.github);
   const safePortfolio = toSafeHttpUrl(social.portfolio);
+  const safeWebsite = toSafeHttpUrl(social.personalWebsite ?? "");
+  const displayName =
+    personal.fullName?.trim() ||
+    [personal.firstName, personal.middleName, personal.lastName].filter(Boolean).join(" ");
 
   return (
     <Card className="overflow-hidden">
@@ -46,7 +60,7 @@ export function ProfilePreview({ profile }: ProfilePreviewProps) {
 
         {/* Name + title */}
         <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-          {personal.firstName} {personal.lastName}
+          {displayName}
         </h2>
         <p className="mt-0.5 text-sm font-medium text-blue-600 dark:text-blue-400">
           {personal.professionalTitle}
@@ -75,7 +89,7 @@ export function ProfilePreview({ profile }: ProfilePreviewProps) {
         </div>
 
         {/* Social links */}
-        {(safeLinkedin || safeGithub || safePortfolio) && (
+        {(safeLinkedin || safeGithub || safePortfolio || safeWebsite) && (
           <div className="mt-3 flex flex-wrap gap-2">
             {safeLinkedin && (
               <a
@@ -105,6 +119,16 @@ export function ProfilePreview({ profile }: ProfilePreviewProps) {
                 className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
               >
                 <Globe size={12} /> Portfolio
+              </a>
+            )}
+            {safeWebsite && (
+              <a
+                href={safeWebsite}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
+                <Globe size={12} /> Website
               </a>
             )}
           </div>
@@ -213,10 +237,25 @@ export function ProfilePreview({ profile }: ProfilePreviewProps) {
                     {preferences.noticePeriod}
                   </p>
                 )}
-                {preferences.desiredSalary && (
+                {(preferences.desiredSalary || compensation?.expectedSalary || compensation?.expectedCtc) && (
                   <p>
                     <strong className="text-zinc-800 dark:text-zinc-200">Desired:</strong>{" "}
-                    {preferences.desiredSalary} ({preferences.currency})
+                    {compensation?.expectedSalary || compensation?.expectedCtc || preferences.desiredSalary}{" "}
+                    ({compensation?.salaryCurrency || preferences.currency})
+                  </p>
+                )}
+                {professional?.totalExperience && (
+                  <p>
+                    <strong className="text-zinc-800 dark:text-zinc-200">Experience:</strong>{" "}
+                    {professional.totalExperience}
+                  </p>
+                )}
+                {(address?.city || address?.pinCode) && (
+                  <p>
+                    <strong className="text-zinc-800 dark:text-zinc-200">Address:</strong>{" "}
+                    {[address?.city, address?.state, address?.country, address?.pinCode]
+                      .filter(Boolean)
+                      .join(", ")}
                   </p>
                 )}
                 <div className="flex flex-wrap gap-1.5 pt-1">

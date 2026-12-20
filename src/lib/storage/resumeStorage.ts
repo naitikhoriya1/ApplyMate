@@ -59,6 +59,27 @@ export function validatePdfFile(file: {
 }
 
 /**
+ * Checks whether the binary buffer begins with a `%PDF-` header within the
+ * first 1024 bytes (per PDF specification allowance for leading bytes).
+ */
+export function hasPdfMagicBytes(buffer: ArrayBuffer): boolean {
+  const bytes = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 1024));
+  if (bytes.length < 5) return false;
+  for (let i = 0; i <= bytes.length - 5; i++) {
+    if (
+      bytes[i] === 0x25 && // %
+      bytes[i + 1] === 0x50 && // P
+      bytes[i + 2] === 0x44 && // D
+      bytes[i + 3] === 0x46 && // F
+      bytes[i + 4] === 0x2d // -
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Formats byte count into a human-readable file size string.
  */
 export function formatFileSize(bytes: number): string {
@@ -156,6 +177,35 @@ export class ResumeStorageService {
     });
   }
 
+  private async runMultiWriteTx<T>(
+    fn: (store: IDBObjectStore) => Promise<T>
+  ): Promise<T> {
+    const db = await this.openDB();
+    const closeDb = () => {
+      try {
+        (db as { close?: () => void }).close?.();
+      } catch {}
+    };
+
+    try {
+      const tx = db.transaction(RESUME_STORE_NAME, "readwrite");
+      const store = tx.objectStore(RESUME_STORE_NAME);
+      const result = await fn(store);
+      if ("oncomplete" in tx && tx.oncomplete !== undefined) {
+        await new Promise<void>((resolve, reject) => {
+          tx.oncomplete = () => resolve();
+          tx.onabort = () =>
+            reject(tx.error ?? new Error("IndexedDB transaction aborted."));
+          tx.onerror = () =>
+            reject(tx.error ?? new Error("IndexedDB transaction failed."));
+        });
+      }
+      return result;
+    } finally {
+      closeDb();
+    }
+  }
+
   /**
    * Lists metadata for all stored resumes, sorted newest first.
    */
@@ -212,22 +262,11 @@ export class ResumeStorageService {
     }
 
     const buffer = await file.arrayBuffer();
-    const existing = await this.runTx<StoredResumeRecord[]>("readonly", (store) =>
-      store.getAll()
-    );
-    const shouldBeDefault = options.makeDefault ?? existing.length === 0;
-    const now = new Date().toISOString();
-
-    if (shouldBeDefault) {
-      for (const rec of existing) {
-        if (rec.isDefault) {
-          await this.runTx("readwrite", (store) =>
-            store.put({ ...rec, isDefault: false })
-          );
-        }
-      }
+    if (!hasPdfMagicBytes(buffer)) {
+      throw new Error("Selected file does not contain a valid PDF header.");
     }
 
+    const now = new Date().toISOString();
     const record: StoredResumeRecord = {
       id: generateResumeId(),
       fileName: file.name,
@@ -235,11 +274,51 @@ export class ResumeStorageService {
       mimeType: "application/pdf",
       uploadedAt: now,
       updatedAt: now,
-      isDefault: shouldBeDefault,
+      isDefault: false,
       data: buffer,
     };
 
-    await this.runTx("readwrite", (store) => store.put(record));
+    await this.runMultiWriteTx(
+      (store) =>
+        new Promise<void>((resolve, reject) => {
+          const getAllReq = store.getAll();
+          getAllReq.onsuccess = () => {
+            const existing = (getAllReq.result as StoredResumeRecord[]) ?? [];
+            const shouldBeDefault = options.makeDefault ?? existing.length === 0;
+            record.isDefault = shouldBeDefault;
+
+            const writeReqs: IDBRequest<IDBValidKey>[] = [];
+            if (shouldBeDefault) {
+              for (const rec of existing) {
+                if (rec.isDefault) {
+                  writeReqs.push(store.put({ ...rec, isDefault: false }));
+                }
+              }
+            }
+            writeReqs.push(store.put(record));
+
+            let remaining = writeReqs.length;
+            let settled = false;
+            for (const req of writeReqs) {
+              req.onsuccess = () => {
+                remaining -= 1;
+                if (remaining === 0 && !settled) {
+                  settled = true;
+                  resolve();
+                }
+              };
+              req.onerror = () => {
+                if (!settled) {
+                  settled = true;
+                  reject(req.error ?? new Error("Failed to store resume."));
+                }
+              };
+            }
+          };
+          getAllReq.onerror = () =>
+            reject(getAllReq.error ?? new Error("Failed to read resumes."));
+        })
+    );
 
     return {
       id: record.id,
@@ -270,6 +349,9 @@ export class ResumeStorageService {
     }
 
     const buffer = await file.arrayBuffer();
+    if (!hasPdfMagicBytes(buffer)) {
+      throw new Error("Selected file does not contain a valid PDF header.");
+    }
     const now = new Date().toISOString();
 
     const updated: StoredResumeRecord = {
@@ -296,26 +378,58 @@ export class ResumeStorageService {
   }
 
   /**
-   * Marks a specific resume as the active default.
+   * Marks a specific resume as the active default atomically in one transaction.
    */
   async setActiveResume(id: string): Promise<void> {
-    const records = await this.runTx<StoredResumeRecord[]>("readonly", (store) =>
-      store.getAll()
-    );
-    const target = records.find((r) => r.id === id);
-    if (!target) {
-      throw new Error("Selected resume not found.");
-    }
-
     const now = new Date().toISOString();
-    for (const rec of records) {
-      const nextDefault = rec.id === id;
-      if (rec.isDefault !== nextDefault) {
-        await this.runTx("readwrite", (store) =>
-          store.put({ ...rec, isDefault: nextDefault, updatedAt: now })
-        );
-      }
-    }
+    await this.runMultiWriteTx(
+      (store) =>
+        new Promise<void>((resolve, reject) => {
+          const getAllReq = store.getAll();
+          getAllReq.onsuccess = () => {
+            const records = (getAllReq.result as StoredResumeRecord[]) ?? [];
+            const target = records.find((r) => r.id === id);
+            if (!target) {
+              reject(new Error("Selected resume not found."));
+              return;
+            }
+
+            const writeReqs: IDBRequest<IDBValidKey>[] = [];
+            for (const rec of records) {
+              const nextDefault = rec.id === id;
+              if (rec.isDefault !== nextDefault) {
+                writeReqs.push(
+                  store.put({ ...rec, isDefault: nextDefault, updatedAt: now })
+                );
+              }
+            }
+            if (writeReqs.length === 0) {
+              resolve();
+              return;
+            }
+
+            let remaining = writeReqs.length;
+            let settled = false;
+            for (const req of writeReqs) {
+              req.onsuccess = () => {
+                remaining -= 1;
+                if (remaining === 0 && !settled) {
+                  settled = true;
+                  resolve();
+                }
+              };
+              req.onerror = () => {
+                if (!settled) {
+                  settled = true;
+                  reject(req.error ?? new Error("Failed to update active resume."));
+                }
+              };
+            }
+          };
+          getAllReq.onerror = () =>
+            reject(getAllReq.error ?? new Error("Failed to read resumes."));
+        })
+    );
   }
 
   /**
@@ -332,19 +446,6 @@ export class ResumeStorageService {
       const remaining = await this.listResumes();
       if (remaining.length > 0) {
         await this.setActiveResume(remaining[0].id);
-      }
-    }
-  }
-
-  private async clearDefaultFlags(): Promise<void> {
-    const records = await this.runTx<StoredResumeRecord[]>("readonly", (store) =>
-      store.getAll()
-    );
-    for (const rec of records) {
-      if (rec.isDefault) {
-        await this.runTx("readwrite", (store) =>
-          store.put({ ...rec, isDefault: false })
-        );
       }
     }
   }

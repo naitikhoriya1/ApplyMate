@@ -170,10 +170,66 @@ export function ApplicationPreferencesForm({
               placeholder="QA Automation Engineer, SDET"
             />
           </FormField>
+
+          <FormField label="Preferred Job Role" hint="Primary target role title">
+            <Input
+              value={pref.preferredJobRole ?? ""}
+              onChange={(e) => updatePref({ ...pref, preferredJobRole: e.target.value })}
+              disabled={!editing}
+              placeholder="Senior QA Automation Engineer"
+            />
+          </FormField>
+
+          <FormField label="Current Location" hint="City / Region where currently based">
+            <Input
+              value={pref.currentLocation ?? ""}
+              onChange={(e) => updatePref({ ...pref, currentLocation: e.target.value })}
+              disabled={!editing}
+              placeholder="Delhi, India"
+            />
+          </FormField>
+
+          <FormField label="Preferred Work Mode" hint="Remote, Hybrid, On-site, or Flexible">
+            <select
+              value={pref.preferredWorkMode ?? ""}
+              onChange={(e) =>
+                updatePref({
+                  ...pref,
+                  preferredWorkMode: e.target.value as ApplicationPreferences["preferredWorkMode"],
+                })
+              }
+              disabled={!editing}
+              className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 disabled:opacity-60"
+            >
+              <option value="">Select work mode</option>
+              <option value="Remote">Remote</option>
+              <option value="Hybrid">Hybrid</option>
+              <option value="On-site">On-site</option>
+              <option value="Flexible">Flexible</option>
+            </select>
+          </FormField>
+
+          <FormField label="Preferred Shift" hint="e.g. Day Shift, Rotational, US/UK Overlap">
+            <Input
+              value={pref.preferredShift ?? ""}
+              onChange={(e) => updatePref({ ...pref, preferredShift: e.target.value })}
+              disabled={!editing}
+              placeholder="Day Shift / Flexible"
+            />
+          </FormField>
+
+          <FormField label="Interview Availability" hint="When you are available for interviews" className="sm:col-span-2">
+            <Input
+              value={pref.interviewAvailability ?? ""}
+              onChange={(e) => updatePref({ ...pref, interviewAvailability: e.target.value })}
+              disabled={!editing}
+              placeholder="Weekdays 10 AM - 6 PM IST / 24h notice"
+            />
+          </FormField>
         </div>
 
         {/* Toggles */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-4 border-t border-zinc-100 dark:border-zinc-800">
           <label className="flex items-center gap-3 p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -220,6 +276,42 @@ export function ApplicationPreferencesForm({
               </span>
               <span className="text-zinc-500 dark:text-zinc-400">
                 {pref.requiresSponsorship ? "Requires sponsorship" : "Will not require"}
+              </span>
+            </div>
+          </label>
+
+          <label className="flex items-center gap-3 p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={Boolean(pref.willingToWorkNightShifts)}
+              onChange={(e) => updatePref({ ...pref, willingToWorkNightShifts: e.target.checked })}
+              disabled={!editing}
+              className="rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
+            />
+            <div className="text-xs">
+              <span className="font-semibold block text-zinc-900 dark:text-zinc-100">
+                Night Shifts
+              </span>
+              <span className="text-zinc-500 dark:text-zinc-400">
+                {pref.willingToWorkNightShifts ? "Open to night shifts" : "Day shifts only"}
+              </span>
+            </div>
+          </label>
+
+          <label className="flex items-center gap-3 p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={Boolean(pref.willingToTravel)}
+              onChange={(e) => updatePref({ ...pref, willingToTravel: e.target.checked })}
+              disabled={!editing}
+              className="rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
+            />
+            <div className="text-xs">
+              <span className="font-semibold block text-zinc-900 dark:text-zinc-100">
+                Willing to Travel
+              </span>
+              <span className="text-zinc-500 dark:text-zinc-400">
+                {pref.willingToTravel ? "Available for travel" : "Minimal travel"}
               </span>
             </div>
           </label>

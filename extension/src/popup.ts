@@ -33,7 +33,10 @@ import {
 } from "../../src/lib/ai/localCoverLetter";
 import { getDashboardApiUrl, getDashboardPageUrl } from "./dashboardUrl";
 import { truncate } from "../../src/utils/index";
-import { computeProfileCompletion } from "../../src/lib/profile/completion";
+import {
+  computeProfileCompletion,
+  getMissingRecommendedFields,
+} from "../../src/lib/profile/completion";
 
 // ─── Extension API shim (Safari / Chrome) ───────────────────────────────────
 const ext = (typeof browser !== "undefined" ? browser : chrome) as typeof chrome;
@@ -66,6 +69,8 @@ const profileName      = $("profile-name");
 const profileJobTitle  = $("profile-job-title");
 const completionBar    = $("completion-bar");
 const completionPct    = $("completion-pct");
+const completionMissing = $("completion-missing");
+const openOptionsBtn   = $<HTMLButtonElement>("open-options-btn");
 const autofillBtn      = $<HTMLButtonElement>("autofill-btn");
 const autofillBtnText  = $("autofill-btn-text");
 const autofillBtnSub   = $("autofill-btn-sub");
@@ -75,11 +80,14 @@ const statDetected     = $("stat-detected");
 const statFilled       = $("stat-filled");
 const statSkipped      = $("stat-skipped");
 const statFailed       = $("stat-failed");
+const statUnmatched    = $("stat-unmatched");
+const statUnavailable  = $("stat-unavailable");
 const manualBanner     = $("manual-banner");
 const manualBannerText = $("manual-banner-text");
 const undoBtn          = $<HTMLButtonElement>("undo-btn");
 const rerunBtn         = $<HTMLButtonElement>("rerun-btn");
 const reviewList       = $("review-list");
+const unmatchedList    = $("unmatched-list");
 const analyzeJobBtn    = $<HTMLButtonElement>("analyze-job-btn");
 const analyzeSelBtn    = $<HTMLButtonElement>("analyze-selection-btn");
 const jobFieldsWrap    = $("job-fields");
@@ -165,6 +173,11 @@ function renderProfile(profile: CandidateProfile): void {
   const pct = computeProfileCompletion(profile);
   completionBar.style.width = `${pct}%`;
   completionPct.textContent = `${pct}%`;
+  const missing = getMissingRecommendedFields(profile);
+  completionMissing.textContent =
+    missing.length > 0
+      ? `${missing.length} recommended field${missing.length === 1 ? "" : "s"} missing`
+      : "All recommended fields completed";
 }
 
 // ─── Page info rendering ──────────────────────────────────────────────────────
@@ -267,6 +280,8 @@ function renderAutofillResult(result: AutofillExecutionResult | null | undefined
   statFilled.textContent = String(summary.filledFields);
   statSkipped.textContent = String(summary.skippedFields);
   statFailed.textContent = String(summary.failedFields);
+  statUnmatched.textContent = String(result.unmatchedCount ?? 0);
+  statUnavailable.textContent = String(result.unavailableCount ?? 0);
 
   const manualCount = summary.manualAttentionFields ?? 0;
   if (manualCount > 0) {
@@ -277,6 +292,26 @@ function renderAutofillResult(result: AutofillExecutionResult | null | undefined
   }
 
   undoBtn.disabled = !result.canUndo;
+
+  const unmatched = result.unmatchedFields ?? [];
+  if (unmatched.length > 0) {
+    unmatchedList.innerHTML = `
+      <details style="font-size:10px;color:var(--fg-3);background:var(--bg-2);border:1px solid var(--border);border-radius:8px;padding:6px 8px;">
+        <summary style="cursor:pointer;font-weight:700;">Review ${unmatched.length} unmatched field${unmatched.length === 1 ? "" : "s"}</summary>
+        <ul style="margin-top:4px;padding-left:14px;">
+          ${unmatched
+            .slice(0, 12)
+            .map(
+              (u) =>
+                `<li>${escapeHtml(u.label)} <span style="opacity:.7">(${escapeHtml(u.inputType)})</span></li>`
+            )
+            .join("")}
+        </ul>
+      </details>
+    `;
+  } else {
+    unmatchedList.innerHTML = "";
+  }
 
   const fields = result.fields ?? [];
   if (fields.length === 0) {
@@ -785,6 +820,13 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch {}
   });
   loadAll();
+  openOptionsBtn.addEventListener("click", () => {
+    if (typeof ext.runtime?.openOptionsPage === "function") {
+      void ext.runtime.openOptionsPage();
+    } else if (typeof ext.tabs?.create === "function") {
+      void ext.tabs.create({ url: ext.runtime.getURL("options.html") });
+    }
+  });
   refreshBtn.addEventListener("click", loadAll);
   retryBtn.addEventListener("click",   loadAll);
   autofillBtn.addEventListener("click", triggerAutofill);

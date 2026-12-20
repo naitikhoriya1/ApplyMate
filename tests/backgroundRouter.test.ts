@@ -255,3 +255,40 @@ test("routeInternalMessage validates origin for PROFILE_SYNC_PUSH and rejects un
   );
   assert.strictEqual(noop, null);
 });
+
+test("SAVE_PROFILE rejects content-script senders and keeps setup flag consistent with identity", async () => {
+  const { deps, storage } = createTestDeps();
+
+  const tabAttempt = await routeInternalMessage(
+    { type: "SAVE_PROFILE", payload: SAMPLE_PROFILE },
+    { id: "ext-runtime-1", tab: { id: 7, url: "https://evil.example.com" } },
+    deps
+  );
+  assert.strictEqual(tabAttempt?.type, "SAVE_PROFILE_RES");
+  if (tabAttempt?.type === "SAVE_PROFILE_RES") {
+    assert.strictEqual(tabAttempt.payload?.success, false);
+  }
+  assert.strictEqual(storage.get(ROUTER_PROFILE_KEY), undefined);
+
+  const partialSave = await routeInternalMessage(
+    {
+      type: "SAVE_PROFILE",
+      payload: {
+        ...SAMPLE_PROFILE,
+        personal: { ...SAMPLE_PROFILE.personal, firstName: "Alex", email: "" },
+      },
+    },
+    { id: "ext-runtime-1" },
+    deps
+  );
+  assert.strictEqual(partialSave?.type, "SAVE_PROFILE_RES");
+  assert.strictEqual(storage.get("applymate_setup_completed"), false);
+
+  const fullSave = await routeInternalMessage(
+    { type: "SAVE_PROFILE", payload: SAMPLE_PROFILE },
+    { id: "ext-runtime-1" },
+    deps
+  );
+  assert.strictEqual(fullSave?.type, "SAVE_PROFILE_RES");
+  assert.strictEqual(storage.get("applymate_setup_completed"), true);
+});
