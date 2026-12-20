@@ -11,6 +11,7 @@ import {
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { GlassToggle, PageHeader } from "@/components/ui/GlassKit";
 import { ProfileStorageService } from "@/lib/storage/ProfileStorageService";
 import {
   deleteProfile,
@@ -36,6 +37,10 @@ import {
   APPLICATIONS_STORAGE_KEY,
   ACTIVITY_STORAGE_KEY,
 } from "@/lib/storage/applicationStorage";
+import {
+  CONTACTS_STORAGE_KEY,
+  INTERVIEWS_STORAGE_KEY,
+} from "@/lib/storage/workspaceStorage";
 import { RESUME_DB_NAME } from "@/lib/storage/resumeStorage";
 import { createStorageAdapter } from "@/lib/storage/adapters";
 import { triggerBrowserDownload } from "@/utils/download";
@@ -52,7 +57,9 @@ export default function SettingsPage() {
   const [draftExtensionId, setDraftExtensionId] = useState<string | null>(null);
   const extensionId = draftExtensionId ?? storedExtensionId;
   const [syncBusy, setSyncBusy] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<"idle" | "connected" | "unavailable" | "error">("idle");
+  const [syncStatus, setSyncStatus] = useState<
+    "idle" | "connected" | "unavailable" | "error"
+  >("idle");
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [dataActionMessage, setDataActionMessage] = useState<string | null>(null);
@@ -181,6 +188,8 @@ export default function SettingsPage() {
     await adapter.remove("applymate_setup_completed");
     await adapter.remove(APPLICATIONS_STORAGE_KEY);
     await adapter.remove(ACTIVITY_STORAGE_KEY);
+    await adapter.remove(INTERVIEWS_STORAGE_KEY);
+    await adapter.remove(CONTACTS_STORAGE_KEY);
     await adapter.remove("applymate_last_job_analysis");
     await adapter.remove(EXTENSION_ID_STORAGE_KEY);
     await adapter.remove(EXTENSION_EVENT_LOGS_KEY);
@@ -199,34 +208,33 @@ export default function SettingsPage() {
 
     setConfirmClearOpen(false);
     setDataActionMessage(
-      "Cleared all local profile, resume, and application tracker data."
+      "Cleared all local profile, resume, interview, contact, and tracker data."
     );
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in-50 duration-200 max-w-4xl">
-      {/* Header Bar */}
-      <div className="pb-2 border-b border-zinc-200/80 dark:border-zinc-800">
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-          Settings & Preferences
-        </h1>
-        <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-          Configure Safari Web Extension automation, supported job boards, and local profile security.
-        </p>
-      </div>
+    <div className="space-y-6 max-w-4xl soft-fade-in">
+      <PageHeader
+        title="Settings"
+        subtitle={
+          syncStatus === "connected"
+            ? "Your Safari & Chrome extension bridge is synced and ready."
+            : "Configure autofill rules, extension pairing, and local browser privacy."
+        }
+      />
 
       {/* Safari Extension Pairing Card */}
-      <Card className="border-blue-200/80 dark:border-blue-900/40 bg-linear-to-b from-blue-50/20 to-white dark:from-blue-950/10 dark:to-zinc-900">
+      <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5">
+              <div className="h-12 w-12 rounded-2xl hero-card-pink flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <CardTitle>Safari Extension Pairing</CardTitle>
+                <CardTitle>Extension Pairing</CardTitle>
                 <CardDescription>
-                  Manifest V3 Extension Runtime status
+                  Manifest V3 runtime status &amp; bridge controls
                 </CardDescription>
               </div>
             </div>
@@ -235,57 +243,71 @@ export default function SettingsPage() {
                 syncStatus === "connected"
                   ? "success"
                   : syncStatus === "unavailable"
-                  ? "warning"
-                  : "default"
+                    ? "warning"
+                    : "default"
               }
             >
               {syncStatus === "connected"
                 ? "Synced"
                 : syncStatus === "unavailable"
-                ? "Extension Not Paired"
-                : "Ready (MV3 Bridge)"}
+                  ? "Extension Not Paired"
+                  : "Ready (MV3 Bridge)"}
             </Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/60 dark:border-zinc-700/60 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.08] text-xs">
             <div>
-              <span className="text-zinc-400 block mb-0.5">Manifest Version</span>
-              <span className="font-semibold text-zinc-800 dark:text-zinc-200">v3 (Safari 14+)</span>
+              <span className="text-[#6B7280] dark:text-[#A4A0B2] block mb-0.5">
+                Manifest Version
+              </span>
+              <span className="font-bold text-[#1A1A1A] dark:text-white">
+                v3 (Safari 14+)
+              </span>
             </div>
             <div>
-              <span className="text-zinc-400 block mb-0.5">Permissions</span>
-              <span className="font-semibold text-zinc-800 dark:text-zinc-200">storage, activeTab</span>
+              <span className="text-[#6B7280] dark:text-[#A4A0B2] block mb-0.5">
+                Permissions
+              </span>
+              <span className="font-bold text-[#1A1A1A] dark:text-white">
+                storage, activeTab
+              </span>
             </div>
             <div>
-              <span className="text-zinc-400 block mb-0.5">Content Script</span>
-              <span className="font-semibold text-zinc-800 dark:text-zinc-200">document_idle</span>
+              <span className="text-[#6B7280] dark:text-[#A4A0B2] block mb-0.5">
+                Content Script
+              </span>
+              <span className="font-bold text-[#1A1A1A] dark:text-white">
+                document_idle
+              </span>
             </div>
           </div>
 
-          <div className="space-y-3 pt-2">
-            <div className="flex flex-col sm:flex-row gap-2">
+          <div className="space-y-3 pt-1">
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <input
                 type="text"
                 value={extensionId}
                 onChange={(e) => setDraftExtensionId(e.target.value)}
                 placeholder="Extension ID (optional in dev; saved locally)"
                 aria-label="Browser Extension ID"
-                className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                className="flex-1 rounded-full border border-black/[0.08] dark:border-white/12 bg-white/80 dark:bg-white/[0.06] px-4 py-2 text-xs text-[#1A1A1A] dark:text-white placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-pink-400/25"
               />
               <Button
                 onClick={handleSaveExtensionId}
                 size="sm"
                 variant="outline"
-                className="text-xs shrink-0"
+                className="shrink-0"
               >
                 Save ID
               </Button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-zinc-500 max-w-md">
-                Safari syncs automatically via the origin-verified Dashboard bridge (<code className="font-mono">dashboardBridge.js</code>). Extension ID above is only needed as a Chromium <code className="font-mono">externally_connectable</code> override.
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p className="text-xs text-[#6B7280] dark:text-[#A4A0B2] max-w-md leading-relaxed">
+                Safari syncs automatically via the origin-verified bridge (
+                <code className="font-mono text-[11px]">dashboardBridge.js</code>
+                ). Extension ID above is only needed for Chromium external runtime overrides.
               </p>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Button
@@ -293,7 +315,6 @@ export default function SettingsPage() {
                   disabled={syncBusy}
                   size="sm"
                   variant="outline"
-                  className="gap-1.5 text-xs"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Pull Logs</span>
@@ -302,17 +323,15 @@ export default function SettingsPage() {
                   onClick={handleSyncProfileNow}
                   disabled={syncBusy}
                   size="sm"
-                  variant="outline"
-                  className="gap-1.5 text-xs"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${syncBusy ? "animate-spin" : ""}`} />
-                  <span>{syncBusy ? "Syncing..." : "Sync Profile to Extension"}</span>
+                  <span>{syncBusy ? "Syncing..." : "Sync Profile"}</span>
                 </Button>
               </div>
             </div>
 
             {syncMessage && (
-              <p className="text-xs text-zinc-600 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/70 dark:border-zinc-700/60 rounded-lg px-3 py-2">
+              <p className="text-xs font-medium text-[#1A1A1A] dark:text-[#E5E2EE] bg-white/70 dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/10 rounded-2xl px-4 py-2.5">
                 {syncMessage}
               </p>
             )}
@@ -325,110 +344,95 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle>Autofill Automation Rules</CardTitle>
           <CardDescription>
-            Control how and when ApplyMate interacts with input elements on job boards.
+            Control how ApplyMate detects and interacts with fields across job boards.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4 divide-y divide-zinc-100 dark:divide-zinc-800/60">
-          <div className="flex items-center justify-between pt-3 first:pt-0">
+        <CardContent className="space-y-4 divide-y divide-black/[0.05] dark:divide-white/[0.08]">
+          <div className="flex items-center justify-between gap-4 pt-4 first:pt-0">
             <div>
-              <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <div className="text-sm font-bold text-[#1A1A1A] dark:text-white">
                 Display Floating ApplyMate Button
               </div>
-              <div className="text-xs text-zinc-500 mt-0.5">
-                Renders the circular action button in the bottom-right corner when job portals are detected.
+              <div className="text-xs text-[#6B7280] dark:text-[#A4A0B2] mt-0.5">
+                Renders the circular action button on supported job application portals.
               </div>
             </div>
-            <input
-              type="checkbox"
+            <GlassToggle
               checked={extSettings.showFloatingButton}
-              onChange={(e) =>
-                updateExtSettings({
-                  ...extSettings,
-                  showFloatingButton: e.target.checked,
-                })
+              label="Display Floating ApplyMate Button"
+              onChange={(next) =>
+                updateExtSettings({ ...extSettings, showFloatingButton: next })
               }
-              className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
             />
           </div>
 
-          <div className="flex items-center justify-between pt-3">
+          <div className="flex items-center justify-between gap-4 pt-4">
             <div>
-              <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <div className="text-sm font-bold text-[#1A1A1A] dark:text-white">
                 Auto-detect Form Fields
               </div>
-              <div className="text-xs text-zinc-500 mt-0.5">
+              <div className="text-xs text-[#6B7280] dark:text-[#A4A0B2] mt-0.5">
                 Automatically scans for Name, Email, Phone, LinkedIn, and Resume inputs.
               </div>
             </div>
-            <input
-              type="checkbox"
+            <GlassToggle
               checked={extSettings.autoDetect}
-              onChange={(e) =>
-                updateExtSettings({
-                  ...extSettings,
-                  autoDetect: e.target.checked,
-                })
+              label="Auto-detect Form Fields"
+              onChange={(next) =>
+                updateExtSettings({ ...extSettings, autoDetect: next })
               }
-              className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
             />
           </div>
 
-          <div className="flex items-center justify-between pt-3">
+          <div className="flex items-center justify-between gap-4 pt-4">
             <div>
-              <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <div className="text-sm font-bold text-[#1A1A1A] dark:text-white">
                 Confirm Before Autofilling
               </div>
-              <div className="text-xs text-zinc-500 mt-0.5">
-                Show a preview count before populating form fields from the floating assistant.
+              <div className="text-xs text-[#6B7280] dark:text-[#A4A0B2] mt-0.5">
+                Show a preview count before populating fields from the floating assistant.
               </div>
             </div>
-            <input
-              type="checkbox"
+            <GlassToggle
               checked={extSettings.confirmBeforeFill}
-              onChange={(e) =>
-                updateExtSettings({
-                  ...extSettings,
-                  confirmBeforeFill: e.target.checked,
-                })
+              label="Confirm Before Autofilling"
+              onChange={(next) =>
+                updateExtSettings({ ...extSettings, confirmBeforeFill: next })
               }
-              className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
             />
           </div>
 
-          <div className="flex items-center justify-between pt-3">
+          <div className="flex items-center justify-between gap-4 pt-4">
             <div>
-              <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <div className="text-sm font-bold text-[#1A1A1A] dark:text-white">
                 Autofill Personal Demographics (Opt-In)
               </div>
-              <div className="text-xs text-zinc-500 mt-0.5">
-                Allow autofilling Date of Birth, Gender, Nationality, Marital Status, and Valid Passport fields when configured in your profile. EEO/government IDs remain permanently blocked.
+              <div className="text-xs text-[#6B7280] dark:text-[#A4A0B2] mt-0.5 max-w-xl">
+                Allow autofilling Date of Birth, Gender, Nationality, Marital Status, and Valid Passport fields when configured in your profile. EEO and government IDs stay permanently blocked.
               </div>
             </div>
-            <input
-              type="checkbox"
+            <GlassToggle
               checked={Boolean(extSettings.allowPersonalDemographics)}
-              onChange={(e) =>
+              label="Autofill Personal Demographics"
+              onChange={(next) =>
                 updateExtSettings({
                   ...extSettings,
-                  allowPersonalDemographics: e.target.checked,
+                  allowPersonalDemographics: next,
                 })
               }
-              className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
             />
           </div>
 
-          <div className="flex items-center justify-between pt-3">
+          <div className="flex items-center justify-between gap-4 pt-4">
             <div>
-              <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <div className="text-sm font-bold text-[#1A1A1A] dark:text-white">
                 Manual Submission Confirmation
               </div>
-              <div className="text-xs text-zinc-500 mt-0.5">
-                ApplyMate never submits forms automatically and only records submissions after your explicit confirmation.
+              <div className="text-xs text-[#6B7280] dark:text-[#A4A0B2] mt-0.5">
+                ApplyMate never submits forms automatically or assumes submission without your click.
               </div>
             </div>
-            <Badge variant="success" className="text-[10px]">
-              Always Enforced
-            </Badge>
+            <Badge variant="success">Always Enforced</Badge>
           </div>
         </CardContent>
       </Card>
@@ -438,29 +442,27 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle>Supported Job Application Portals</CardTitle>
           <CardDescription>
-            Target job systems where ApplyMate field mappings are calibrated.
+            ATS systems where ApplyMate field mappings are calibrated.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {[
-              { name: "Greenhouse", status: "Calibrated" },
-              { name: "Lever", status: "Calibrated" },
-              { name: "Workday", status: "Calibrated" },
-              { name: "Ashby", status: "Calibrated" },
-              { name: "BambooHR", status: "Calibrated" },
-              { name: "LinkedIn Easy Apply", status: "Calibrated" },
+              { name: "Greenhouse", tone: "tag-card-green" },
+              { name: "Lever", tone: "tag-card-blue" },
+              { name: "Workday", tone: "tag-card-purple" },
+              { name: "Ashby", tone: "tag-card-pink" },
+              { name: "BambooHR", tone: "tag-card-yellow" },
+              { name: "LinkedIn Easy Apply", tone: "tag-card-blue" },
             ].map((portal) => (
               <div
                 key={portal.name}
-                className="p-3.5 rounded-xl border border-zinc-200/70 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/40 flex items-center justify-between text-xs"
+                className={`${portal.tone} p-4 rounded-[20px] flex items-center justify-between text-xs`}
               >
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                <span className="font-bold text-[#1A1A1A] dark:text-white">
                   {portal.name}
                 </span>
-                <Badge variant="success" className="text-[10px]">
-                  {portal.status}
-                </Badge>
+                <Badge variant="success">Calibrated</Badge>
               </div>
             ))}
           </div>
@@ -470,19 +472,19 @@ export default function SettingsPage() {
       {/* Data Export & Reset */}
       <Card>
         <CardHeader>
-          <CardTitle>Data Management & Local Storage</CardTitle>
+          <CardTitle>Data Management &amp; Local Storage</CardTitle>
           <CardDescription>
-            ApplyMate runs fully client-side. Your information remains strictly within your browser.
+            ApplyMate runs strictly client-side. Your data stays inside your browser.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-4">
           {dataErrorMessage && (
-            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-800 dark:text-red-200">
+            <div className="p-3.5 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-xs font-medium text-rose-700 dark:text-rose-200">
               {dataErrorMessage}
             </div>
           )}
           {dataActionMessage && (
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-200">
+            <div className="p-3.5 rounded-2xl bg-emerald-500/12 border border-emerald-500/25 text-xs font-medium text-emerald-800 dark:text-emerald-200">
               {dataActionMessage}
             </div>
           )}
@@ -493,20 +495,14 @@ export default function SettingsPage() {
             className="hidden"
             onChange={handleImportFile}
           />
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1.5 text-xs"
-              onClick={handleExportProfile}
-            >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button size="sm" variant="outline" onClick={handleExportProfile}>
               <Download className="w-3.5 h-3.5" />
-              <span>Export Full Profile as JSON</span>
+              <span>Export Profile JSON</span>
             </Button>
             <Button
               size="sm"
               variant="outline"
-              className="gap-1.5 text-xs"
               onClick={() => importInputRef.current?.click()}
             >
               <Upload className="w-3.5 h-3.5" />
@@ -515,7 +511,6 @@ export default function SettingsPage() {
             <Button
               size="sm"
               variant="danger"
-              className="gap-1.5 text-xs"
               onClick={() => setConfirmClearOpen(true)}
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -524,12 +519,12 @@ export default function SettingsPage() {
           </div>
 
           {confirmClearOpen && (
-            <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 space-y-2">
-              <p className="text-xs font-semibold text-red-800 dark:text-red-200">
+            <div className="p-4 rounded-[22px] border border-rose-500/25 bg-rose-500/10 space-y-2.5">
+              <p className="text-xs font-bold text-rose-800 dark:text-rose-200">
                 Confirm permanent deletion of all local ApplyMate data?
               </p>
-              <p className="text-xs text-red-700 dark:text-red-300">
-                This removes your saved profile, stored PDF resumes (IndexedDB), and application tracker records.
+              <p className="text-xs text-rose-700 dark:text-rose-300">
+                This removes your saved profile, stored PDF resumes (IndexedDB), interviews, contacts, and application tracker records.
               </p>
               <div className="flex items-center gap-2 pt-1">
                 <Button

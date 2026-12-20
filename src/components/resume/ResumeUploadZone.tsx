@@ -44,8 +44,8 @@ export function ResumeUploadZone({ onFileSelected }: ResumeUploadZoneProps) {
     <Card
       className={`border-dashed border-2 transition-colors ${
         isDragging
-          ? "border-blue-500 bg-blue-50/40 dark:bg-blue-950/20"
-          : "hover:border-blue-400"
+          ? "border-pink-400 bg-pink-500/10"
+          : "border-black/15 dark:border-white/20 hover:border-pink-400/70"
       }`}
       onDragOver={(e) => {
         e.preventDefault();

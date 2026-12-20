@@ -1,12 +1,3 @@
-/**
- * FormField — Labelled input wrapper with inline error display.
- *
- * Usage:
- *   <FormField label="Email" error={errors.email} required>
- *     <Input ... />
- *   </FormField>
- */
-
 import React from "react";
 import { cn } from "@/utils";
 
@@ -29,7 +20,7 @@ export function FormField({
 }: FormFieldProps) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label className="text-sm font-medium text-zinc-700 dark:text-zinc-300 select-none">
+      <label className="text-xs font-semibold text-[#4B5563] dark:text-[#C5C0D4] select-none">
         {label}
         {required && (
           <span className="ml-1 text-rose-500 dark:text-rose-400" aria-hidden>
@@ -41,7 +32,7 @@ export function FormField({
       {children}
 
       {hint && !error && (
-        <p className="text-xs text-zinc-400 dark:text-zinc-500">{hint}</p>
+        <p className="text-xs text-[#6B7280] dark:text-[#9892A6]">{hint}</p>
       )}
       {error && (
         <p className="text-xs text-rose-600 dark:text-rose-400 flex items-center gap-1">
@@ -66,4 +57,3 @@ export function FormField({
     </div>
   );
 }
-

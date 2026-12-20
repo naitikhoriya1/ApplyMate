@@ -2,7 +2,7 @@ import React from "react";
 
 interface ProgressBarProps {
   value: number; // 0 to 100
-  color?: "blue" | "emerald" | "amber";
+  color?: "blue" | "emerald" | "amber" | "pink";
   height?: "sm" | "md" | "lg";
   showLabel?: boolean;
   className?: string;
@@ -10,7 +10,7 @@ interface ProgressBarProps {
 
 export function ProgressBar({
   value,
-  color = "blue",
+  color = "pink",
   height = "md",
   showLabel = false,
   className = "",
@@ -18,9 +18,10 @@ export function ProgressBar({
   const clampedValue = Math.min(100, Math.max(0, value));
 
   const colors = {
-    blue: "bg-blue-600 dark:bg-blue-500",
-    emerald: "bg-emerald-600 dark:bg-emerald-500",
-    amber: "bg-amber-500 dark:bg-amber-400",
+    blue: "liquid-progress-pink",
+    pink: "liquid-progress-pink",
+    emerald: "liquid-progress-emerald",
+    amber: "liquid-progress-amber",
   };
 
   const heights = {
@@ -32,15 +33,15 @@ export function ProgressBar({
   return (
     <div className={`w-full ${className}`}>
       {showLabel && (
-        <div className="flex justify-between items-center mb-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+        <div className="flex justify-between items-center mb-1.5 text-xs font-medium text-[#7B7788] dark:text-[#ABA6BC]">
           <span>Completion</span>
-          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+          <span className="font-bold text-[#2A2730] dark:text-[#F4F1F8]">
             {clampedValue}%
           </span>
         </div>
       )}
       <div
-        className={`w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden ${heights[height]}`}
+        className={`w-full bg-white/55 border border-white/75 dark:bg-white/10 dark:border-white/10 rounded-full overflow-hidden shadow-[inset_0_1px_2px_rgba(120,96,120,0.08)] ${heights[height]}`}
       >
         <div
           className={`${heights[height]} ${colors[color]} rounded-full transition-all duration-500 ease-out`}
@@ -50,4 +51,3 @@ export function ProgressBar({
     </div>
   );
 }
-

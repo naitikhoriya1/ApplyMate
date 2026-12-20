@@ -147,7 +147,7 @@ export function InitialSetupWizard({
   // ── Screen 1: Choose Setup Method ───────────────────────────────────────────
   if (mode === "choose") {
     return (
-      <div className="max-w-3xl mx-auto py-8 space-y-6 animate-in fade-in-50 duration-200">
+      <div key="setup-choose" className="max-w-3xl mx-auto py-8 space-y-6 tab-liquid-enter">
         <div className="text-center space-y-2">
           <Badge variant="info">First-Time Initial Setup</Badge>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
@@ -162,7 +162,7 @@ export function InitialSetupWizard({
           {/* Option A: Manual Setup */}
           <Card className="p-6 flex flex-col justify-between border-zinc-200 dark:border-zinc-800 hover:border-blue-500/60 transition-colors">
             <div className="space-y-3">
-              <div className="h-12 w-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <div className="h-12 w-12 rounded-2xl hero-card-pink flex items-center justify-center">
                 <PenTool className="w-6 h-6" />
               </div>
               <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
@@ -189,7 +189,7 @@ export function InitialSetupWizard({
           {/* Option B: Setup from Resume (PDF) */}
           <Card className="p-6 flex flex-col justify-between border-zinc-200 dark:border-zinc-800 hover:border-emerald-500/60 transition-colors">
             <div className="space-y-3">
-              <div className="h-12 w-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <div className="h-12 w-12 rounded-2xl hero-card-teal flex items-center justify-center">
                 <FileUp className="w-6 h-6" />
               </div>
               <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
@@ -219,7 +219,7 @@ export function InitialSetupWizard({
   // ── Screen 2A: Manual Guided Setup ──────────────────────────────────────────
   if (mode === "manual") {
     return (
-      <div className="max-w-3xl mx-auto py-4 space-y-6 animate-in fade-in-50 duration-200">
+      <div key={`manual-step-${manualStep}`} className="max-w-3xl mx-auto py-4 space-y-6 tab-liquid-enter">
         <div className="flex items-center justify-between gap-4 pb-3 border-b border-zinc-200/80 dark:border-zinc-800">
           <div>
             <button
@@ -239,12 +239,12 @@ export function InitialSetupWizard({
                 key={label}
                 type="button"
                 onClick={() => setManualStep(idx)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                   idx === manualStep
-                    ? "bg-blue-600 text-white"
+                    ? "bg-[#1A1A1A] text-white dark:bg-white dark:text-[#1A1A1A]"
                     : idx < manualStep
-                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
+                      ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
+                      : "bg-black/[0.05] dark:bg-white/10 text-[#6B7280] dark:text-[#A4A0B2]"
                 }`}
               >
                 {label}
@@ -369,7 +369,7 @@ export function InitialSetupWizard({
   // ── Screen 2B: Resume Upload Picker ─────────────────────────────────────────
   if (mode === "resume_upload") {
     return (
-      <div className="max-w-xl mx-auto py-8 space-y-6 animate-in fade-in-50 duration-200">
+      <div key="setup-resume-upload" className="max-w-xl mx-auto py-8 space-y-6 tab-liquid-enter">
         <button
           type="button"
           onClick={() => setMode("choose")}
@@ -430,7 +430,7 @@ export function InitialSetupWizard({
 
   // ── Screen 3: Editable Review Before Confirming Resume Import ───────────────
   return (
-    <div className="max-w-3xl mx-auto py-4 space-y-6 animate-in fade-in-50 duration-200">
+    <div key="setup-resume-review" className="max-w-3xl mx-auto py-4 space-y-6 tab-liquid-enter">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-zinc-200/80 dark:border-zinc-800">
         <div>
           <button

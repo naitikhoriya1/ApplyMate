@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { X } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import {
   APPLICATION_STATUSES,
@@ -20,6 +19,9 @@ interface ApplicationFormModalProps {
   onSave: (data: NewApplicationInput) => Promise<void>;
   onClose: () => void;
 }
+
+const fieldClass =
+  "w-full px-3.5 py-2.5 text-sm rounded-2xl border border-black/[0.08] dark:border-white/12 bg-white/80 dark:bg-white/[0.06] text-[#1A1A1A] dark:text-[#F6F4F8] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-pink-400/25 focus:border-pink-400/60 transition-all";
 
 export function ApplicationFormModal({
   initial,
@@ -87,167 +89,171 @@ export function ApplicationFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 backdrop-blur-md p-4"
       role="dialog"
       aria-modal="true"
+      onClick={onClose}
     >
-      <Card className="w-full max-w-lg shadow-xl border-zinc-200 dark:border-zinc-800 max-h-[90vh] overflow-y-auto">
-        <CardContent className="p-6">
-          <div className="flex items-center justify-between pb-4 border-b border-zinc-100 dark:border-zinc-800">
-            <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-              {initial ? "Edit Application" : "Track New Application"}
+      <div
+        className="glass-card-strong w-full max-w-lg rounded-[30px] max-h-[90vh] overflow-y-auto p-6 sm:p-7 soft-fade-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between pb-4 border-b border-black/[0.06] dark:border-white/[0.08]">
+          <div>
+            <h2 className="text-xl font-extrabold tracking-[-0.025em] text-[#1A1A1A] dark:text-[#F6F4F8]">
+              {initial ? "Edit Application" : "Track Application"}
             </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              aria-label="Close modal"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <p className="text-xs text-[#6B7280] dark:text-[#A4A0B2] mt-0.5">
+              Saved privately in your browser storage.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="glass-icon-btn h-9 w-9 rounded-full flex items-center justify-center text-[#6B7280] hover:text-[#1A1A1A] dark:text-[#A4A0B2] dark:hover:text-white cursor-pointer"
+            aria-label="Close modal"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 mt-5">
+          {error && (
+            <div className="p-3.5 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-xs font-medium text-rose-700 dark:text-rose-200">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-[#4B5563] dark:text-[#C5C0D4] mb-1.5">
+                Company Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="e.g. Linear"
+                className={fieldClass}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#4B5563] dark:text-[#C5C0D4] mb-1.5">
+                Job Title *
+              </label>
+              <input
+                type="text"
+                required
+                value={jobTitle}
+                onChange={(e) => setJobTitle(e.target.value)}
+                placeholder="e.g. Frontend Engineer"
+                className={fieldClass}
+              />
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-            {error && (
-              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-700 dark:text-red-300">
-                {error}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Company Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="e.g. Company Name"
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Job Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={jobTitle}
-                  onChange={(e) => setJobTitle(e.target.value)}
-                  placeholder="e.g. QA Automation Engineer"
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                Application URL
-              </label>
-              <input
-                type="url"
-                value={applicationUrl}
-                onChange={(e) => setApplicationUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full px-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Status
-                </label>
-                <select
-                  value={status}
-                  onChange={(e) =>
-                    setStatus(e.target.value as ApplicationStatus)
-                  }
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
-                >
-                  {APPLICATION_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Application Date
-                </label>
-                <input
-                  type="date"
-                  value={applicationDate}
-                  onChange={(e) => setApplicationDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                  Resume Used
-                </label>
-                <input
-                  type="text"
-                  value={resumeUsed}
-                  onChange={(e) => setResumeUsed(e.target.value)}
-                  placeholder="My_Resume.pdf"
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                Notes
-              </label>
-              <textarea
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Recruiter contact, interview dates, referral details…"
-                className="w-full px-3 py-2 text-sm rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900"
-              />
-            </div>
-
-            <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={submittedConfirmed}
-                onChange={(e) => setSubmittedConfirmed(e.target.checked)}
-                className="rounded border-zinc-300"
-              />
-              <span>I confirm this application has actually been submitted</span>
+          <div>
+            <label className="block text-xs font-semibold text-[#4B5563] dark:text-[#C5C0D4] mb-1.5">
+              Application URL
             </label>
+            <input
+              type="url"
+              value={applicationUrl}
+              onChange={(e) => setApplicationUrl(e.target.value)}
+              placeholder="https://..."
+              className={fieldClass}
+            />
+          </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onClose}
-                disabled={isSaving}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-[#4B5563] dark:text-[#C5C0D4] mb-1.5">
+                Status
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ApplicationStatus)}
+                className={fieldClass}
               >
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" disabled={isSaving}>
-                {isSaving
-                  ? "Saving…"
-                  : initial
-                    ? "Save Changes"
-                    : "Save Application"}
-              </Button>
+                {APPLICATION_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
             </div>
-          </form>
-        </CardContent>
-      </Card>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#4B5563] dark:text-[#C5C0D4] mb-1.5">
+                Date
+              </label>
+              <input
+                type="date"
+                value={applicationDate}
+                onChange={(e) => setApplicationDate(e.target.value)}
+                className={fieldClass}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#4B5563] dark:text-[#C5C0D4] mb-1.5">
+                Resume Used
+              </label>
+              <input
+                type="text"
+                value={resumeUsed}
+                onChange={(e) => setResumeUsed(e.target.value)}
+                placeholder="Resume.pdf"
+                className={fieldClass}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#4B5563] dark:text-[#C5C0D4] mb-1.5">
+              Notes
+            </label>
+            <textarea
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Recruiter contact, referral details, key highlights..."
+              className={fieldClass}
+            />
+          </div>
+
+          <label className="flex items-center gap-2.5 text-xs font-medium text-[#4B5563] dark:text-[#C5C0D4] cursor-pointer p-3 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04]">
+            <input
+              type="checkbox"
+              checked={submittedConfirmed}
+              onChange={(e) => setSubmittedConfirmed(e.target.checked)}
+              className="rounded border-black/20 accent-pink-500 h-4 w-4"
+            />
+            <span>I confirm this application has actually been submitted</span>
+          </label>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              disabled={isSaving}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={isSaving}>
+              {isSaving
+                ? "Saving..."
+                : initial
+                  ? "Save Changes"
+                  : "Save Application"}
+            </Button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
-

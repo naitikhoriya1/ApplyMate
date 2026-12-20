@@ -50,19 +50,19 @@ export function ProfilePreview({ profile }: ProfilePreviewProps) {
   return (
     <Card className="overflow-hidden">
       {/* Header gradient */}
-      <div className="h-20 bg-gradient-to-br from-blue-600 via-blue-500 to-indigo-500" />
+      <div className="h-20 bg-gradient-to-br from-[#FFD6CE] via-[#FFD4E5] to-[#E2D1F7] dark:from-[#FF9A8B]/30 dark:via-[#F97AA3]/25 dark:to-[#C8A2E0]/30" />
 
       <CardContent className="pt-0 -mt-10">
         {/* Avatar */}
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white dark:bg-zinc-900 border-4 border-white dark:border-zinc-900 shadow-sm text-blue-600">
+        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white dark:bg-[#211C29] border-4 border-white dark:border-[#211C29] shadow-sm text-[#A33672] dark:text-[#F9A8D4]">
           <User size={28} />
         </div>
 
         {/* Name + title */}
-        <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
+        <h2 className="text-xl font-extrabold tracking-[-0.02em] text-[#1A1A1A] dark:text-[#F6F4F8]">
           {displayName}
         </h2>
-        <p className="mt-0.5 text-sm font-medium text-blue-600 dark:text-blue-400">
+        <p className="mt-0.5 text-sm font-semibold text-[#A33672] dark:text-[#F9A8D4]">
           {personal.professionalTitle}
         </p>
 

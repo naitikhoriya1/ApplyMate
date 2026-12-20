@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Toast } from "@/components/ui/Toast";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { FilterPill, PageHeader } from "@/components/ui/GlassKit";
 import { PersonalInfoForm } from "@/components/profile/PersonalInfoForm";
 import { ExperienceManager } from "@/components/profile/ExperienceManager";
 import { EducationManager } from "@/components/profile/EducationManager";
@@ -333,77 +334,72 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
       {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-zinc-200/80 dark:border-zinc-800">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-            My Profile
-          </h1>
-          <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
-            Complete job application profile — stored locally and synced automatically to the extension.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 py-1.5">
-            <div className="w-20">
-              <ProgressBar value={completion} />
+      <PageHeader
+        title="My Profile"
+        subtitle="Complete job application profile — stored locally and synced automatically to your extension."
+        actions={
+          <>
+            <div className="flex items-center gap-2.5 rounded-full bg-white/75 dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/12 px-3.5 py-1.5">
+              <div className="w-20">
+                <ProgressBar value={completion} />
+              </div>
+              <span className="text-xs font-bold text-[#1A1A1A] dark:text-white">
+                {completion}%
+              </span>
             </div>
-            <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-              {completion}% complete
-            </span>
-          </div>
 
-          <input
-            ref={resumeInputRef}
-            type="file"
-            accept="application/pdf,.pdf"
-            className="hidden"
-            onChange={handleResumeSelected}
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={resumeBusy}
-            onClick={() => resumeInputRef.current?.click()}
-          >
-            <FileUp size={14} />
-            {resumeBusy ? "Parsing..." : "Import Resume"}
-          </Button>
+            <input
+              ref={resumeInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              className="hidden"
+              onChange={handleResumeSelected}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={resumeBusy}
+              onClick={() => resumeInputRef.current?.click()}
+            >
+              <FileUp size={14} />
+              {resumeBusy ? "Parsing..." : "Import PDF"}
+            </Button>
 
-          <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download size={14} />
-            Export
-          </Button>
+            <Button variant="outline" size="sm" onClick={handleExport}>
+              <Download size={14} />
+              Export
+            </Button>
 
-          <Button
-            size="sm"
-            onClick={() => persist({ ...profile }, "Profile saved & synced ✓")}
-          >
-            <Save size={14} />
-            Save Profile
-          </Button>
+            <Button
+              size="sm"
+              onClick={() => persist({ ...profile }, "Profile saved & synced ✓")}
+            >
+              <Save size={14} />
+              Save Profile
+            </Button>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowPreview((v) => !v)}
-            title={showPreview ? "Hide preview" : "Show preview"}
-          >
-            {showPreview ? <EyeOff size={15} /> : <Eye size={15} />}
-            {showPreview ? "Hide preview" : "Preview"}
-          </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowPreview((v) => !v)}
+              title={showPreview ? "Hide preview" : "Show preview"}
+            >
+              {showPreview ? <EyeOff size={15} /> : <Eye size={15} />}
+              {showPreview ? "Hide preview" : "Preview"}
+            </Button>
 
-          <Button
-            variant={resetConfirm ? "danger" : "ghost"}
-            size="sm"
-            onClick={handleReset}
-            title="Reset to defaults"
-          >
-            <RotateCcw size={14} />
-            {resetConfirm ? "Confirm reset?" : "Reset"}
-          </Button>
-        </div>
-      </div>
+            <Button
+              variant={resetConfirm ? "danger" : "ghost"}
+              size="sm"
+              onClick={handleReset}
+              title="Reset to defaults"
+            >
+              <RotateCcw size={14} />
+              {resetConfirm ? "Confirm reset?" : "Reset"}
+            </Button>
+          </>
+        }
+      />
 
       {/* Resume Import Error */}
       {resumeError && (
@@ -477,20 +473,14 @@ export default function ProfilePage() {
       )}
 
       {/* Section Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-zinc-200/80 dark:border-zinc-800 pb-3">
+      <div className="flex flex-wrap gap-2 pb-1">
         {TABS.map((tab) => (
-          <button
+          <FilterPill
             key={tab.id}
-            type="button"
+            label={tab.label}
+            active={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === tab.id
-                ? "bg-blue-600 text-white shadow-xs"
-                : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700"
-            }`}
-          >
-            {tab.label}
-          </button>
+          />
         ))}
       </div>
 
@@ -500,7 +490,7 @@ export default function ProfilePage() {
           showPreview ? "grid-cols-1 xl:grid-cols-[1fr_320px]" : "grid-cols-1"
         }`}
       >
-        <div className="space-y-5">
+        <div key={activeTab} className="space-y-5 tab-liquid-enter">
           {showSection("personal") && (
             <>
               <PersonalInfoForm

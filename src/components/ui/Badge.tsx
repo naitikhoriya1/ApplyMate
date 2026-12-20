@@ -21,25 +21,25 @@ export function Badge({
 }: BadgeProps) {
   const variantStyles: Record<BadgeVariant, string> = {
     default:
-      "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700",
+      "bg-white/60 text-[#4A4656] border-white/80 dark:bg-white/10 dark:text-zinc-100 dark:border-white/14",
     success:
-      "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60",
+      "bg-[#D9F7EC]/80 text-[#1C6450] border-white/80 dark:bg-emerald-400/16 dark:text-emerald-200 dark:border-emerald-300/22",
     warning:
-      "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200 dark:border-amber-800/60",
-    info: "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200 dark:border-blue-800/60",
+      "bg-[#FFF0D1]/85 text-[#8A5A1A] border-white/80 dark:bg-amber-400/16 dark:text-amber-200 dark:border-amber-300/22",
+    info:
+      "bg-[#F3E5FD]/82 text-[#693D8E] border-white/80 dark:bg-violet-400/16 dark:text-violet-200 dark:border-violet-300/22",
     danger:
-      "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border-rose-200 dark:border-rose-800/60",
+      "bg-[#FFE2E8]/85 text-[#9B344E] border-white/80 dark:bg-rose-400/16 dark:text-rose-200 dark:border-rose-300/22",
     outline:
-      "bg-transparent text-zinc-600 dark:text-zinc-400 border-zinc-300 dark:border-zinc-700",
+      "bg-white/42 text-[#7B7788] border-white/75 dark:bg-white/[0.04] dark:text-[#ABA6BC] dark:border-white/14",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${variantStyles[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border backdrop-blur-sm whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-none ${variantStyles[variant]} ${className}`}
       {...props}
     >
       {children}
     </span>
   );
 }
-

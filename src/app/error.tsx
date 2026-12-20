@@ -20,25 +20,25 @@ export default function ErrorBoundary({
       : "An unexpected error occurred while rendering this page.";
 
   return (
-    <div className="flex min-h-[60vh] items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+    <div className="flex min-h-[55vh] items-center justify-center p-6">
+      <div className="glass-card-strong w-full max-w-md rounded-[28px] p-7 space-y-4">
+        <h2 className="text-xl font-extrabold tracking-[-0.02em] text-[#1A1A1A] dark:text-[#F6F4F8]">
           Something went wrong
         </h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-[#6B7280] dark:text-[#A4A0B2] leading-relaxed">
           {message}
         </p>
-        <div className="mt-5 flex items-center gap-3">
+        <div className="flex items-center gap-2.5 pt-2">
           <button
             type="button"
             onClick={() => retry()}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+            className="rounded-full bg-[#1A1A1A] dark:bg-white text-white dark:text-[#1A1A1A] px-5 py-2 text-xs font-semibold cursor-pointer hover:opacity-90 transition-opacity"
           >
             Try again
           </button>
           <Link
             href="/"
-            className="rounded-lg border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            className="rounded-full border border-black/10 dark:border-white/15 bg-white/70 dark:bg-white/10 px-5 py-2 text-xs font-semibold text-[#1A1A1A] dark:text-white hover:bg-white transition-colors"
           >
             Go home
           </Link>

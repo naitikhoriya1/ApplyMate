@@ -50,8 +50,8 @@ export function ResumeList({
             key={resume.id}
             className={`p-4 sm:p-5 transition-all ${
               resume.isDefault
-                ? "border-blue-500/50 bg-blue-50/10 dark:bg-blue-950/10 shadow-xs"
-                : "hover:border-zinc-300 dark:hover:border-zinc-700"
+                ? "border-pink-400/45 bg-gradient-to-r from-[#FFF5F8]/80 to-[#F4EDFF]/70 dark:from-[#FF6FA3]/12 dark:to-[#A855F7]/10"
+                : "hover:-translate-y-0.5"
             }`}
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -59,8 +59,8 @@ export function ResumeList({
                 <div
                   className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
                     resume.isDefault
-                      ? "bg-blue-600 text-white"
-                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
+                      ? "hero-card-pink"
+                      : "bg-white/55 dark:bg-white/10 text-[#6B7280] dark:text-[#C5C0D4] border border-white/75 dark:border-white/10"
                   }`}
                 >
                   <FileText className="w-5 h-5" />

@@ -130,11 +130,11 @@ export function CalendarDateInput({
   return (
     <div ref={containerRef} className="relative">
       <div
-        className={`w-full rounded-xl border text-sm flex items-center justify-between gap-2 transition-colors ${
+        className={`w-full rounded-2xl border text-sm flex items-center justify-between gap-2 transition-colors ${
           error
-            ? "border-red-400 dark:border-red-500/70 bg-white dark:bg-zinc-900"
-            : "border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-600"
-        } ${disabled ? "opacity-50 bg-zinc-50 dark:bg-zinc-800/50" : ""}`}
+            ? "border-rose-400 dark:border-rose-500/70 bg-white/80 dark:bg-white/[0.06]"
+            : "border-black/[0.08] dark:border-white/12 bg-white/80 dark:bg-white/[0.06] hover:border-black/20 dark:hover:border-white/25"
+        } ${disabled ? "opacity-50 bg-black/[0.03] dark:bg-white/[0.03]" : ""}`}
       >
         <button
           type="button"

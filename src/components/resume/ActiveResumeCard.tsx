@@ -28,11 +28,11 @@ export function ActiveResumeCard({
   });
 
   return (
-    <Card className="border-blue-200/80 dark:border-blue-900/40 bg-linear-to-b from-blue-50/30 to-white dark:from-blue-950/10 dark:to-zinc-900">
+    <Card className="border-pink-400/25 bg-gradient-to-br from-[#FFF3F7]/85 via-white/80 to-[#F3ECFF]/85 dark:from-[#FF6FA3]/14 dark:via-white/[0.04] dark:to-[#A855F7]/14">
       <CardContent className="p-6 sm:p-8">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-500/20">
+            <div className="h-14 w-14 rounded-2xl hero-card-pink flex items-center justify-center shrink-0">
               <FileText className="w-7 h-7" />
             </div>
             <div className="space-y-1 min-w-0">

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { UploadCloud, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { PageHeader } from "@/components/ui/GlassKit";
 import { resumeStorage, validatePdfFile } from "@/lib/storage/resumeStorage";
 import type { StoredResumeMetadata } from "@/types/resume";
 import { ResumeUploadZone } from "@/components/resume/ResumeUploadZone";
@@ -175,26 +176,16 @@ export default function ResumePage() {
       />
 
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-zinc-200/80 dark:border-zinc-800">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Resume Manager
-          </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-            Store and manage your PDF resumes locally in IndexedDB. Files never leave your browser without explicit confirmation.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Button
-            onClick={() => headerFileInputRef.current?.click()}
-            className="gap-2"
-          >
+      <PageHeader
+        title="Resume Manager"
+        subtitle="Store and manage PDF resumes privately in IndexedDB. Nothing leaves your browser without your confirmation."
+        actions={
+          <Button onClick={() => headerFileInputRef.current?.click()}>
             <UploadCloud className="w-4 h-4" />
             <span>Upload PDF Resume</span>
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {statusMessage && (
         <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 flex items-center gap-3 text-sm">
